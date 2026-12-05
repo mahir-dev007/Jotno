@@ -47,7 +47,7 @@ Jotno bridges the gap between unexpressed postpartum struggles and accessible da
 | :---: | :---: | :---: |
 | ![Mother Mode](screenshots/mother-mode.png) | ![Relax & Breathe](screenshots/relax-breathe.png) | ![Jotno AI](screenshots/jotno-ai.png) |
 
-|  | Father Mode |
+| Father Mode |
 | :---: | :---: |
 | ![Father Mode](screenshots/father-mode.png) |
 ---
