@@ -3,7 +3,7 @@
 # Jotno
 ### Maternal Mental Health & Postpartum Support Companion
 
-[![YouTube Demo](https://img.shields.io/badge/Video_Demo-Watch_on_YouTube-FF0000?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/5FM41KEUjZc)
+[![YouTube Demo](https://img.shields.io/badge/Video_Demo-Watch_on_YouTube-FF0000?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/ra81M2WrJeg)
 [![Figma Prototype](https://img.shields.io/badge/Interactive_Prototype-View_in_Figma-7A4C9E?style=for-the-badge&logo=figma&logoColor=white)](https://www.figma.com/make/L461dKvqqoskSLaUrB7cOo/Jotno-Prototype)
 
 </div>
@@ -14,8 +14,8 @@
 
 **Jotno** is a maternal mental health and postpartum support mobile application designed to provide new mothers with a safe, low-friction, and judgment-free space to manage everyday emotional overwhelm—while equipping partners with the awareness needed to recognize silent postpartum struggles.
 
-* **Video Demonstration:** [Watch the Jotno Story & Prototype Walkthrough](https://youtu.be/5FM41KEUjZc)
-* **Interactive Prototype:** [Explore Jotno on Figma](https://www.figma.com/make/L461dKvqqoskSLaUrB7cOo/Jotno-Prototype)
+- **Video Demonstration:** [Watch the Jotno Story & Prototype Walkthrough](https://youtu.be/ra81M2WrJeg)
+- **Interactive Prototype:** [Explore Jotno on Figma](https://www.figma.com/make/L461dKvqqoskSLaUrB7cOo/Jotno-Prototype)
 
 ---
 
@@ -41,8 +41,6 @@ Jotno bridges the gap between unexpressed postpartum struggles and accessible da
 
 ## Prototype Preview
 
-> *Tip: Upload your exported UI frames into a `screenshots/` folder in this repository to render the visual preview below.*
-
 | Mother Mode Home | Relax & Breathe | Chat with Jotno AI |
 | :---: | :---: | :---: |
 | ![Mother Mode](screenshots/mother-mode.png) | ![Relax & Breathe](screenshots/relax-breathe.png) | ![Jotno AI](screenshots/jotno-ai.png) |
@@ -50,13 +48,14 @@ Jotno bridges the gap between unexpressed postpartum struggles and accessible da
 | Father Mode |
 | :---: |
 | ![Father Mode](screenshots/father-mode.png) |
+
 ---
 
 ## Design & Technical Architecture
 
-* **UI/UX & Interactive Prototyping:** Figma & Figma Make
-* **Design System:** Soft lavender/purple palette, watercolor floral accents, accessible serif headers, and custom lotus iconography
-* **Target Production Stack:** Cross-platform mobile application (iOS & Android) with conversational AI integration and localized support resources
+- **UI/UX & Interactive Prototyping:** Figma & Figma Make
+- **Design System:** Soft lavender/purple palette, watercolor floral accents, accessible serif headers, and custom lotus iconography
+- **Target Production Stack:** Cross-platform mobile application (iOS & Android) with conversational AI integration and localized support resources
 
 ---
 
