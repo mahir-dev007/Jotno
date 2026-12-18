@@ -63,6 +63,7 @@ import {
 } from './pages/doctor/DoctorOnboardingPages';
 import { DoctorDashboardPage } from './pages/doctor/DoctorDashboardPage';
 import { AdminVerificationPage } from './pages/admin/AdminVerificationPage';
+import { VideosPage } from './pages/VideosPage';
 
 const RequireRole: React.FC<{ roles: UserRole[]; children: React.ReactNode }> = ({
   roles,
@@ -99,6 +100,7 @@ export const App: React.FC = () => (
         <Route path="/mother/screening/report" element={<RequireRole roles={['mother']}><ScreeningReportPage /></RequireRole>} />
         <Route path="/mother/home" element={<RequireRole roles={['mother']}><MotherHomePage /></RequireRole>} />
         <Route path="/mother/progress" element={<RequireRole roles={['mother']}><MotherProgressPage /></RequireRole>} />
+        <Route path="/mother/videos" element={<RequireRole roles={['mother']}><VideosPage role="mother" /></RequireRole>} />
         <Route path="/mother/support" element={<RequireRole roles={['mother']}><MotherSupportPage /></RequireRole>} />
         <Route path="/mother/chat" element={<RequireRole roles={['mother']}><EmotionalCompanionPage roleMode="mother" /></RequireRole>} />
         <Route path="/mother/community" element={<RequireRole roles={['mother']}><CommunityCirclePage circle="mother" /></RequireRole>} />
@@ -129,6 +131,7 @@ export const App: React.FC = () => (
         <Route path="/father/learn/articles" element={<RequireRole roles={['father']}><FatherArticlesPage /></RequireRole>} />
         <Route path="/father/learn/course" element={<RequireRole roles={['father']}><FatherMicroCoursePage /></RequireRole>} />
         <Route path="/father/learn/animations" element={<RequireRole roles={['father']}><FatherAnimationsPage /></RequireRole>} />
+        <Route path="/father/videos" element={<RequireRole roles={['father']}><VideosPage role="father" /></RequireRole>} />
         <Route path="/father/profile" element={<RequireRole roles={['father']}><FatherProfilePage /></RequireRole>} />
 
         {/* Doctor Portal */}

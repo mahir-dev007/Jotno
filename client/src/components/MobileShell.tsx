@@ -10,6 +10,7 @@ import {
   Heart,
   Home,
   LogOut,
+  PlayCircle,
   Sparkles,
   User,
   Users,
@@ -94,6 +95,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
   const motherTabs = [
     { id: 'home', label: t(lang, 'Home', 'হোম'), icon: Home, path: '/mother/home' },
     { id: 'progress', label: t(lang, 'Progress', 'অগ্রগতি'), icon: BarChart3, path: '/mother/progress' },
+    { id: 'videos', label: t(lang, 'Videos', 'ভিডিও'), icon: PlayCircle, path: '/mother/videos' },
     { id: 'support', label: t(lang, 'Support', 'সহায়তা'), icon: Heart, path: '/mother/support' },
     { id: 'profile', label: t(lang, 'Profile', 'প্রোফাইল'), icon: User, path: '/mother/profile' },
   ];
@@ -101,6 +103,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
   const motherDesktopLinks = [
     { id: 'home', label: t(lang, 'Home', 'হোম'), icon: Home, path: '/mother/home' },
     { id: 'progress', label: t(lang, 'Mood & Progress', 'মুড ও অগ্রগতি'), icon: BarChart3, path: '/mother/progress' },
+    { id: 'videos', label: t(lang, 'PPD Videos', 'পিপিডি ভিডিও'), icon: PlayCircle, path: '/mother/videos' },
     { id: 'relax', label: t(lang, 'Relax & Breathe', 'রিল্যাক্স ও শ্বাস-প্রশ্বাস'), icon: Sparkles, path: '/mother/relax' },
     { id: 'baby', label: t(lang, 'Newborn Care Log', 'শিশুর যত্ন লগ'), icon: Heart, path: '/mother/baby-log' },
     { id: 'chat', label: t(lang, 'AI Companion', 'মানসিক সঙ্গী AI'), icon: Bot, path: '/mother/chat' },
@@ -113,6 +116,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
   const fatherTabs = [
     { id: 'dashboard', label: t(lang, 'Dashboard', 'ড্যাশবোর্ড'), icon: Home, path: '/father/dashboard' },
     { id: 'learn', label: t(lang, 'Learn', 'শিখুন'), icon: BookOpen, path: '/father/learn' },
+    { id: 'videos', label: t(lang, 'Videos', 'ভিডিও'), icon: PlayCircle, path: '/father/videos' },
     { id: 'support', label: t(lang, 'Support', 'সহায়তা'), icon: Heart, path: '/father/support' },
     { id: 'profile', label: t(lang, 'Profile', 'প্রোফাইল'), icon: User, path: '/father/profile' },
   ];
@@ -120,6 +124,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
   const fatherDesktopLinks = [
     { id: 'dashboard', label: t(lang, 'Dashboard', 'ড্যাশবোর্ড'), icon: Home, path: '/father/dashboard' },
     { id: 'learn', label: t(lang, 'Father Academy', 'ফাদার একাডেমি'), icon: BookOpen, path: '/father/learn' },
+    { id: 'videos', label: t(lang, 'PPD Videos', 'পিপিডি ভিডিও'), icon: PlayCircle, path: '/father/videos' },
     { id: 'rest', label: t(lang, 'Rest Shift Planner', 'বিশ্রাম শিফট'), icon: Sparkles, path: '/father/rest-planner' },
     { id: 'encouragement', label: t(lang, 'Send Kindness Note', 'ভালোবাসার বার্তা'), icon: Heart, path: '/father/encouragement' },
     { id: 'scripts', label: t(lang, 'Supportive Scripts', 'সহানুভূতিশীল কথা'), icon: Compass, path: '/father/scripts' },
@@ -265,8 +270,8 @@ export const MobileShell: React.FC<MobileShellProps> = ({
 
         {/* Bottom Navigation Bar (Mobile & Tablet only; replaced by Desktop Sidebar on lg+) */}
         {bottomNav && (
-          <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-lg border-t border-purple-100 rounded-t-3xl px-3 py-2 shadow-[0_-8px_24px_rgba(74,34,128,0.08)]">
-            <div className="max-w-lg mx-auto grid grid-cols-4 gap-1">
+          <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-lg border-t border-purple-100 rounded-t-3xl px-2 py-2 shadow-[0_-8px_24px_rgba(74,34,128,0.08)]">
+            <div className="max-w-lg mx-auto grid grid-cols-5 gap-0.5">
               {mobileTabs.map((tab) => {
                 const Icon = tab.icon;
                 const isActive = activeTab === tab.id;
@@ -286,7 +291,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
                     >
                       <Icon className="w-5 h-5" />
                     </div>
-                    <span className={`text-[11px] mt-0.5 ${isActive ? 'font-bold' : 'font-medium'}`}>
+                    <span className={`text-[10px] sm:text-[11px] mt-0.5 truncate ${isActive ? 'font-bold' : 'font-medium'}`}>
                       {tab.label}
                     </span>
                     {isActive && <span className="w-6 h-0.5 rounded-full bg-[#5E2B97] mt-1" />}
