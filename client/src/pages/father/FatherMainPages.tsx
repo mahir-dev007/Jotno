@@ -24,6 +24,7 @@ import { useApp } from '../../context/AppContext';
 import { FATHER_GUIDELINES, t } from '../../i18n/translations';
 import { MobileShell } from '../../components/MobileShell';
 import { ProfileAvatarUploader } from '../../components/ProfileAvatarUploader';
+import { AppUpdateCard } from '../../components/AppUpdateChecker';
 
 interface ChecklistItem {
   id: string;
@@ -882,6 +883,9 @@ export const FatherProfilePage: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {/* App Updates & Android APK Checker */}
+        <AppUpdateCard />
 
         {/* Partner Link Code form */}
         <form onSubmit={handleLink} className="mj-card rounded-3xl p-4 space-y-3">

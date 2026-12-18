@@ -22,6 +22,7 @@ import { useApp } from '../../context/AppContext';
 import { LotusLogo } from '../../components/Artwork';
 import { LanguageToggle, ThemeToggle } from '../../components/MobileShell';
 import { ProfileAvatarUploader } from '../../components/ProfileAvatarUploader';
+import { AppUpdateCard } from '../../components/AppUpdateChecker';
 
 interface DashboardData {
   stats: {
@@ -790,6 +791,11 @@ export const DoctorDashboardPage: React.FC = () => {
                 Save Availability & Settings
               </button>
             </form>
+          )}
+          {tab === 'settings' && (
+            <div className="mt-4">
+              <AppUpdateCard />
+            </div>
           )}
 
           {tab === 'notifications' && dash && (

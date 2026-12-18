@@ -18,6 +18,7 @@ import { useApp } from '../../context/AppContext';
 import { t } from '../../i18n/translations';
 import { MobileShell } from '../../components/MobileShell';
 import { ProfileAvatarUploader } from '../../components/ProfileAvatarUploader';
+import { AppUpdateCard } from '../../components/AppUpdateChecker';
 
 interface PartnerLink {
   id: string;
@@ -527,6 +528,9 @@ export const MotherProfilePage: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {/* App Updates & Android APK Checker */}
+        <AppUpdateCard />
 
         {/* 5. Legal Privacy, Data Portability & Account Deletion (PDF §8.2) */}
         <div className="mj-card rounded-3xl p-4 space-y-3">

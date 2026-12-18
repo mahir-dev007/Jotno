@@ -38,6 +38,22 @@ app.get('/api/health', async (_req, res) => {
   });
 });
 
+app.get('/api/app/version', (_req, res) => {
+  res.json({
+    latestVersion: process.env.APP_LATEST_VERSION || '1.2.0',
+    versionCode: Number(process.env.APP_VERSION_CODE || 3),
+    apkUrl:
+      process.env.APP_APK_URL ||
+      'https://github.com/mahir-dev007/Jotno/releases/latest/download/Jotno-Android.apk',
+    releasePageUrl: 'https://github.com/mahir-dev007/Jotno/releases/latest',
+    releaseNotesEn:
+      'Includes Solo Mini-Games & live Husband-Wife Multiplayer, Midnight Lavender Light & Dark Mode, curated PPD Videos (EN & বাংলা), Profile Photo upload, Supabase PostgreSQL persistence, and live Gemini AI.',
+    releaseNotesBn:
+      'যুক্ত হয়েছে সোলো মিনি গেমস ও স্বামী-স্ত্রী মাল্টিপ্লেয়ার, লাইট ও ডার্ক মোড, পিপিডি ভিডিও ট্যাব, প্রোফাইল ছবি আপলোড, সুপাবেস ডেটা সিঙ্ক এবং লাইভ জেমিনি AI।',
+    updatedAt: '2026-12-18',
+  });
+});
+
 app.use('/api/auth', authRoutes);
 app.use('/api/mother', motherRoutes);
 app.use('/api/father', fatherRoutes);

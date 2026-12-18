@@ -64,11 +64,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v1.0.0"
-          NOTES="Latest installable **Jotno (Matri-Jotno · মাতৃ যত্ন)** Android APK connected to live Vercel + Supabase PostgreSQL + Gemini 3.5 Flash Lite AI.\n\n**How to install on Android:**\n1. Download \`Jotno-Android.apk\` below.\n2. Tap the downloaded file and allow **Install unknown apps** if prompted.\n3. Open **Matri-Jotno** and create your account (Mother, Father, or Doctor)."
+          TAG="v1.2.0"
+          NOTES="Latest installable **Jotno (Matri-Jotno · মাতৃ যত্ন) v1.2.0** Android APK — includes Solo Mini-Games & live Husband-Wife Multiplayer, Midnight Lavender Light & Dark Mode, curated PPD Videos (EN & বাংলা), In-App Update Checker, Profile Photo upload, Supabase PostgreSQL persistence, and live Gemini 3.5 Flash Lite AI.\n\n**How to install or update on Android:**\n1. Download \`Jotno-Android.apk\` below (or tap **Check for Updates → Download & Install** inside the app).\n2. Tap the downloaded file and allow **Install unknown apps** if prompted.\n3. Tap **Install / Update** — your account & data stay safely synced."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" Jotno-Android.apk --clobber
-            gh release edit "$TAG" --title "Jotno Android App (Latest APK)" --notes "$(printf '%b' "$NOTES")" --latest
+            gh release edit "$TAG" --title "Jotno Android App v1.2.0 (Latest APK)" --notes "$(printf '%b' "$NOTES")" --latest
           else
-            gh release create "$TAG" Jotno-Android.apk --title "Jotno Android App (Latest APK)" --notes "$(printf '%b' "$NOTES")" --latest
+            gh release create "$TAG" Jotno-Android.apk --title "Jotno Android App v1.2.0 (Latest APK)" --notes "$(printf '%b' "$NOTES")" --latest
           fi

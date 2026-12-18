@@ -21,6 +21,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { t } from '../i18n/translations';
 import { LavenderCornerLeaves, LotusLogo } from './Artwork';
+import { AppUpdateBanner } from './AppUpdateChecker';
 
 export const ThemeToggle: React.FC<{ darkSurface?: boolean }> = ({ darkSurface = false }) => {
   const { theme, toggleTheme, lang } = useApp();
@@ -303,6 +304,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
             bottomNav ? 'pb-24 lg:pb-10' : 'pb-10'
           }`}
         >
+          {bottomNav && <AppUpdateBanner />}
           {children}
         </main>
 
