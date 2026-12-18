@@ -1,4 +1,18 @@
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+function resolveApiBase(): string {
+  const configured = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/$/, '');
+  if (configured) return configured;
+  // Inside Capacitor Android/iOS WebView (https://localhost or capacitor://localhost), route API to live Vercel backend
+  if (
+    typeof window !== 'undefined' &&
+    ((window.location.hostname === 'localhost' && window.location.protocol === 'https:') ||
+      window.location.protocol === 'capacitor:')
+  ) {
+    return 'https://jotno-sigma.vercel.app';
+  }
+  return '';
+}
+
+const API_BASE = resolveApiBase();
 
 export function getStoredToken(): string | null {
   return localStorage.getItem('mj_token');

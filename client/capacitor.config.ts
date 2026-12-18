@@ -7,6 +7,12 @@ const config: CapacitorConfig = {
   server: {
     androidScheme: 'https',
     cleartext: true,
+    allowNavigation: [
+      'jotno-sigma.vercel.app',
+      'fbfijgadrifsdwqhejdr.supabase.co',
+      '*.youtube.com',
+      '*.youtube-nocookie.com',
+    ],
   },
   plugins: {
     StatusBar: {

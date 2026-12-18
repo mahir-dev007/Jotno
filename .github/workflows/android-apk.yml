@@ -1,9 +1,12 @@
-name: Build Matri-Jotno Android APK
+name: Build & Publish Jotno Android APK
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
+
+permissions:
+  contents: write
 
 jobs:
   build-apk:
@@ -25,23 +28,40 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install client dependencies & build web bundle
+      - name: Install client dependencies & build Capacitor Android bundle
         working-directory: client
         env:
-          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || 'https://jotno-sigma.vercel.app' }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://fbfijgadrifsdwqhejdr.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || 'sb_publishable_FSlUhIO1vhTmaoLTNUV9YQ_edhA8qQ1' }}
         run: |
           npm install
           npm run build
           npx cap sync android
 
-      - name: Build Debug APK
+      - name: Build Android APK
         working-directory: client/android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../../Jotno-Android.apk
+          ls -lh ../../Jotno-Android.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: matri-jotno-debug-apk
-          path: client/android/app/build/outputs/apk/debug/app-debug.apk
+          name: Jotno-Android-APK
+          path: Jotno-Android.apk
+
+      - name: Publish APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v1.0.0"
+          NOTES="Latest installable **Jotno (Matri-Jotno · মাতৃ যত্ন)** Android APK connected to live Vercel + Supabase PostgreSQL + Gemini 3.5 Flash Lite AI.\n\n**How to install on Android:**\n1. Download \`Jotno-Android.apk\` below.\n2. Tap the downloaded file and allow **Install unknown apps** if prompted.\n3. Open **Matri-Jotno** and create your account (Mother, Father, or Doctor)."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" Jotno-Android.apk --clobber
+            gh release edit "$TAG" --title "Jotno Android App (Latest APK)" --notes "$(printf '%b' "$NOTES")" --latest
+          else
+            gh release create "$TAG" Jotno-Android.apk --title "Jotno Android App (Latest APK)" --notes "$(printf '%b' "$NOTES")" --latest
+          fi
