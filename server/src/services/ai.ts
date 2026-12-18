@@ -104,7 +104,7 @@ export async function getAIStatus(): Promise<AIStatus> {
   if ((pref === 'auto' || pref === 'gemini') && process.env.GEMINI_API_KEY?.trim()) {
     return {
       activeProvider: 'gemini',
-      model: process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash',
+      model: process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite',
       isLiveAI: true,
       privacyNote: 'Connected via Google Gemini Free Tier',
     };
@@ -267,30 +267,40 @@ async function callGemini(params: {
   history: Array<{ sender: 'user' | 'ai'; content: string }>;
   message: string;
 }): Promise<string | null> {
-  const resp = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(params.model)}:generateContent?key=${encodeURIComponent(params.apiKey)}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: params.systemPrompt }] },
-        contents: [
-          ...params.history.slice(-8).map((m) => ({
-            role: m.sender === 'user' ? 'user' : 'model',
-            parts: [{ text: m.content }],
-          })),
-          { role: 'user', parts: [{ text: params.message }] },
-        ],
-        generationConfig: { temperature: 0.7, maxOutputTokens: 340 },
-      }),
-      signal: AbortSignal.timeout(25_000),
+  const modelsToTry = Array.from(new Set([params.model, 'gemini-3.5-flash-lite', 'gemini-flash-latest']));
+  const payload = JSON.stringify({
+    systemInstruction: { parts: [{ text: params.systemPrompt }] },
+    contents: [
+      ...params.history.slice(-8).map((m) => ({
+        role: m.sender === 'user' ? 'user' : 'model',
+        parts: [{ text: m.content }],
+      })),
+      { role: 'user', parts: [{ text: params.message }] },
+    ],
+    generationConfig: { temperature: 0.7, maxOutputTokens: 420 },
+  });
+
+  for (const modelName of modelsToTry) {
+    const resp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(params.apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+        signal: AbortSignal.timeout(25_000),
+      }
+    );
+    if (!resp.ok) {
+      if (resp.status === 404) continue;
+      return null;
     }
-  );
-  if (!resp.ok) return null;
-  const data = (await resp.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-  };
-  return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || null;
+    const data = (await resp.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+    if (text) return text;
+  }
+  return null;
 }
 
 async function callOllama(params: {
@@ -389,7 +399,7 @@ export async function generateCompanionReply(params: {
   // 3. Try Google Gemini Free Tier (if configured)
   if ((pref === 'auto' || pref === 'gemini') && process.env.GEMINI_API_KEY?.trim()) {
     try {
-      const model = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
+      const model = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
       const text = await callGemini({
         apiKey: process.env.GEMINI_API_KEY.trim(),
         model,
