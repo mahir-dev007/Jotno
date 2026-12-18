@@ -1,10 +1,13 @@
 <div align="center">
 
-# Jotno
-### Maternal Mental Health & Postpartum Support Companion
+# Jotno (Matri-Jotno · মাতৃ যত্ন)
+### Maternal Mental Health & Postpartum Support Companion — *Built for Aethermind Hackathon*
+
+> **“- যত্ন, মায়ের জন্যও। -”**
 
 [![YouTube Demo](https://img.shields.io/badge/Video_Demo-Watch_on_YouTube-FF0000?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/ra81M2WrJeg)
 [![Figma Prototype](https://img.shields.io/badge/Interactive_Prototype-View_in_Figma-7A4C9E?style=for-the-badge&logo=figma&logoColor=white)](https://www.figma.com/make/L461dKvqqoskSLaUrB7cOo/Jotno-Prototype)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-431A60?style=for-the-badge)](./LICENSE)
 
 </div>
 
@@ -12,7 +15,7 @@
 
 ## Overview
 
-**Jotno** is a maternal mental health and postpartum support mobile application designed to provide new mothers with a safe, low-friction, and judgment-free space to manage everyday emotional overwhelm—while equipping partners with the awareness needed to recognize silent postpartum struggles.
+**Jotno** (**Matri-Jotno · মাতৃ যত্ন**) is an open-source maternal mental health and postpartum depression (PPD) support companion built for the **Aethermind Hackathon**. It provides new mothers with a safe, low-friction, judgment-free space to navigate everyday emotional overwhelm—while equipping partners with consent-respecting awareness tools and connecting families with verified mental-health professionals.
 
 - **Video Demonstration:** [Watch the Jotno Story & Prototype Walkthrough](https://youtu.be/ra81M2WrJeg)
 - **Interactive Prototype:** [Explore Jotno on Figma](https://www.figma.com/make/L461dKvqqoskSLaUrB7cOo/Jotno-Prototype)
@@ -21,21 +24,23 @@
 
 ## Problem Statement
 
-Postpartum depression (PPD) frequently goes unspoken and unnoticed. Many new mothers experience sleeplessness, emotional numbness, loss of appetite, and quiet overwhelm behind closed doors—feeling pressured to appear "fine" in front of family. In many households, partners are not uncaring; they simply lack the awareness to recognize subtle postpartum symptoms and do not know how to offer meaningful support.
+Postpartum depression (PPD) frequently goes unspoken and unnoticed. Many new mothers experience sleeplessness, emotional numbness, loss of appetite, and quiet overwhelm behind closed doors—feeling pressured to appear "fine" in front of family. In many households, partners are not uncaring; they simply lack the awareness to recognize subtle postpartum symptoms and do not know how to offer meaningful, respectful support.
 
 ---
 
 ## Solution & Core Features
 
-Jotno bridges the gap between unexpressed postpartum struggles and accessible daily support through a calm, empathetic interface tailored for both parents:
+Jotno bridges the gap between unexpressed postpartum struggles and accessible daily care through a calm pastel-lavender interface across **Mobile, Tablet, PC Web, and Android APK** with full **English & বাংলা (`EN | বাংলা`)** support:
 
 | Feature | Description |
 | :--- | :--- |
-| **Mother Mode Dashboard** | A clutter-free, pastel lavender home experience designed to reduce cognitive load for exhausted new mothers. |
-| **Gentle Self-Care (*Relax & Breathe*)** | Bite-sized daily prompts—hydration reminders, short breathing exercises, rest check-ins, and personal moments. |
-| **Jotno AI Companion** | A 24/7 empathetic conversational assistant offering a judgment-free space to vent, de-escalate overwhelm, and find gentle ways to communicate with family. |
-| **EPDS Self-Check Screening** | Integrated Edinburgh Postnatal Depression Scale (EPDS) reflection flow to help mothers identify early emotional patterns. |
-| **Father Mode** | Dedicated guidance helping partners recognize silent signs of postpartum depression and provide proactive support. |
+| **Role-Based Onboarding & Auth** | Separate flows for **Mother Mode**, **Father Mode**, **Doctor Portal**, and **Admin Governance**, backed by **Supabase** persistent sessions & Row Level Security. |
+| **Mother Mode Dashboard** | Low-friction pastel lavender home with daily Mood Check-ins, weekly emotional rhythm, one-way partner kindness notes, and quick care shortcuts. |
+| **Gentle Self-Care (*Relax & Breathe*)** | Interactive **Guided Breathing Timer** (4-4-6 & Box Breathing), **2,000 ml Hydration Tracker**, **8-Hour Sleep Tracker & 7-day chart**, **Do Something You Love** (Journaling, Sketch Pad, Reading, Knitting), and **Gentle Newborn Care Log**. |
+| **Jotno AI Companion** | Empathetic 24/7 bilingual AI companion with quick-reply chips, role-aware suggestions, strict non-diagnostic guardrails, and automatic Bangladesh crisis escalation (`999` & Kaan Pete Roi). |
+| **EPDS Self-Check Screening** | 10-question postpartum well-being reflection flow with supportive non-judgmental guidance, clinical safety check, and persistent Supabase storage. |
+| **Father Mode & Father Academy** | Consent-gated partner mood updates (*support, never surveillance*), Guidelines for Father, **Night-Shift & Protected Rest Planner**, **Supportive Conversation Scripts**, One-Way Kindness Notes, daily checklist, Articles Library, 4-lesson PPD Micro Course + Quiz, and Animation Storyboards. |
+| **Doctor Portal & Admin Desk** | BMDC credential registration & verification lock, isolated mother-authorized patient folders, printable clinical documents, payment-gated appointment notifications, community safety moderation, and CSV compliance audit logs. |
 
 ---
 
@@ -51,22 +56,73 @@ Jotno bridges the gap between unexpressed postpartum struggles and accessible da
 
 ---
 
-## Design & Technical Architecture
+## Tech Stack
 
-- **UI/UX & Interactive Prototyping:** Figma & Figma Make
-- **Design System:** Soft lavender/purple palette, watercolor floral accents, accessible serif headers, and custom lotus iconography
-- **Target Production Stack:** Cross-platform mobile application (iOS & Android) with conversational AI integration and localized support resources
+- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS, Lucide Icons, Capacitor (Android APK)
+- **Backend & Serverless API:** Node.js, Express, TypeScript, Vercel Serverless Functions (`api/index.js`)
+- **Database, Auth & Persistent Sync:** **Supabase** (PostgreSQL, Auth, Row Level Security via `supabase/schema.sql`) + `localStorage` offline retry queue for zero-data-loss syncing + SQLite local dev engine
+- **AI Companion:** Multi-provider free AI router (Local Ollama `gemma4:12b`, Google Gemini Free Tier, Groq Free Tier, OpenRouter Free, plus safe bilingual fallback)
+- **Hosting & CI/CD:** **Vercel** (Production Web & Serverless API) + GitHub Actions Android APK workflow
+- **Design System:** Soft lavender/purple palette (`#431A60`, `#7A4C9E`, `#F4EAFF`), watercolor botanical accents, Playfair Display & Noto Serif/Sans Bengali typography, custom lotus iconography
+
+---
+
+## Local Setup & Supabase Sync Guide
+
+### 1. Clone & Install Dependencies
+```bash
+git clone https://github.com/mahir-dev007/Jotno.git
+cd Jotno
+npm install
+npm --prefix client install
+npm --prefix server install
+```
+
+### 2. Configure Supabase Environment Variables
+1. Create a free project at [supabase.com](https://supabase.com).
+2. Open **SQL Editor -> New Query**, paste the contents of [`supabase/schema.sql`](./supabase/schema.sql), and run it to create `profiles`, `epds_screenings`, `chat_messages`, and `self_care_logs` with Row Level Security (RLS) enabled.
+3. Copy `client/.env.example` to `client/.env.local` (gitignored) and add your credentials:
+   ```env
+   VITE_SUPABASE_URL=https://your-project-ref.supabase.co
+   VITE_SUPABASE_ANON_KEY=your-supabase-publishable-or-anon-key
+   ```
+4. *(Optional)* Copy `server/.env.example` to `server/.env` to add a free `GEMINI_API_KEY` or `GROQ_API_KEY` (or leave blank to auto-connect local Ollama / built-in empathetic companion).
+
+### 3. Run Locally
+```bash
+# Development mode (Web on :5173, API on :4000)
+npm run dev
+
+# Or Production mode (single server on http://localhost:4000)
+npm run build
+npm start
+```
+
+### Demo Accounts (Password: `JotnoDemo24!`)
+| Role | Email |
+| :--- | :--- |
+| **Mother** | `aysha@matrijotno.app` |
+| **Father** | `arif@matrijotno.app` |
+| **Verified Doctor** | `dr.ayesha@matrijotno.app` |
+| **Pending Doctor** | `jotno.doctor.demo@gmail.com` |
+| **Admin Governance** | `admin@matrijotno.app` |
 
 ---
 
 ## Roadmap
 
-- [x] **Phase 1 (Current — Round 1):** Problem research, visual design system, interactive Figma prototype (Mother Mode, Father Mode, Self-Care, EPDS flow, and Jotno AI Chat), and awareness demonstration video.
-- [ ] **Phase 2:** Cross-platform mobile implementation, live LLM backend integration, and secure user authentication.
-- [ ] **Phase 3:** Full Bangla & English bilingual support, voice-assisted check-ins, and a verified local maternal helpline directory.
+- [x] **Phase 1:** Problem research, visual design system, interactive Figma prototype (Mother Mode, Father Mode, Self-Care, EPDS flow, and Jotno AI Chat), and awareness demonstration video.
+- [x] **Phase 2:** Full-stack responsive Web App (Mobile, Tablet, PC) + Capacitor Android project, live free AI companion, Supabase Auth/PostgreSQL RLS persistent sync, Doctor Portal, Admin Governance Desk, and Vercel production deployment.
+- [x] **Phase 3:** Full **বাংলা & English** bilingual support, Personal Safety Plan, Newborn Care Log, Protected Rest Planner, Supportive Father Scripts, and verified emergency helpline escalation (`999`, Kaan Pete Roi).
 
 ---
 
-## Disclaimer
+## License
 
-Jotno is designed for emotional support, self-care, and awareness purposes only. It does **not** provide medical diagnosis, clinical therapy, or professional healthcare advice. Anyone experiencing severe postpartum depression or emotional distress should consult a qualified healthcare professional or local mental health helpline.
+This project is open-source and licensed under the **GNU Affero General Public License v3.0 (GNU AGPLv3)**. See the [`LICENSE`](./LICENSE) file for full details.
+
+---
+
+## Medical Disclaimer
+
+Jotno is designed for emotional support, self-care, awareness, and professional-care facilitation only. It does **not** provide medical diagnosis, clinical therapy, medication prescriptions, or emergency medical services. Anyone experiencing severe postpartum depression, self-harm thoughts, or emotional crisis should immediately consult a qualified healthcare professional or contact emergency services (**999** in Bangladesh, or **Kaan Pete Roi**: `+880 1779-554391`).

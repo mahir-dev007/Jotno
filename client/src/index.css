@@ -1,0 +1,106 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    font-family: 'Plus Jakarta Sans', 'Noto Sans Bengali', system-ui, -apple-system, sans-serif;
+    background: linear-gradient(180deg, #efe4fc 0%, #f8f3ff 50%, #ede0fb 100%);
+    color: #240e47;
+    min-height: 100%;
+  }
+
+  h1,
+  h2,
+  .font-display {
+    font-family: 'Playfair Display', 'Noto Serif Bengali', Georgia, serif;
+  }
+}
+
+.mj-screen-bg {
+  background: radial-gradient(circle at 12% 8%, rgba(196, 152, 245, 0.32) 0%, transparent 42%),
+    radial-gradient(circle at 92% 14%, rgba(176, 128, 240, 0.25) 0%, transparent 38%),
+    radial-gradient(circle at 18% 92%, rgba(186, 138, 244, 0.28) 0%, transparent 45%),
+    linear-gradient(180deg, #f3e8ff 0%, #faf6ff 45%, #f2e6fe 100%);
+}
+
+.mj-splash-bg {
+  background: radial-gradient(circle at 50% 34%, rgba(168, 85, 247, 0.45) 0%, transparent 48%),
+    radial-gradient(circle at 50% 82%, rgba(192, 132, 252, 0.4) 0%, transparent 52%),
+    linear-gradient(180deg, #12062b 0%, #240c52 38%, #4d1991 74%, #8236d6 100%);
+}
+
+.mj-card {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(139, 92, 206, 0.14);
+  box-shadow: 0 10px 28px rgba(74, 34, 128, 0.07);
+}
+
+.mj-card-soft {
+  background: rgba(246, 238, 255, 0.85);
+  border: 1px solid rgba(139, 92, 206, 0.16);
+}
+
+.mj-btn-primary {
+  background: linear-gradient(135deg, #5d2b97 0%, #7544b0 100%);
+  color: #ffffff;
+  box-shadow: 0 8px 22px rgba(93, 43, 151, 0.28);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+}
+
+.mj-btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 26px rgba(93, 43, 151, 0.36);
+}
+
+.mj-btn-primary:active:not(:disabled) {
+  transform: translateY(0px) scale(0.99);
+}
+
+.mj-btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@keyframes floatSlow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes shimmerPulse {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 5s ease-in-out infinite;
+}
+
+.animate-shimmer {
+  animation: shimmerPulse 3.5s ease-in-out infinite;
+}
+
+/* Soft lavender scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(235, 220, 252, 0.4);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(119, 73, 178, 0.45);
+  border-radius: 999px;
+}

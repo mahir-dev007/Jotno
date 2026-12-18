@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Matri-Jotno</string>
+    <string name="title_activity_main">Matri-Jotno</string>
+    <string name="package_name">com.matrijotno.app</string>
+    <string name="custom_url_scheme">com.matrijotno.app</string>
+</resources>

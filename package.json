@@ -1,0 +1,29 @@
+{
+  "name": "matri-jotno",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Matri-Jotno (মাতৃ যত্ন) - Postpartum Mental Health Support, Screening, Father Mode & Doctor Portal",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2"
+  },
+  "scripts": {
+    "dev": "concurrently -n API,WEB -c magenta,cyan \"npm run dev:server\" \"npm run dev:client\"",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "build": "npm --prefix client run build && npm --prefix server run build",
+    "start": "npm --prefix server run start",
+    "android:sync": "npm --prefix client run build && npm --prefix client run cap:sync",
+    "android:open": "npm --prefix client run cap:open",
+    "android:apk": "npm --prefix client run build && npm --prefix client run cap:sync && cd client/android && gradlew.bat assembleDebug"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
