@@ -13,10 +13,11 @@ import {
   Trash2,
   User,
 } from 'lucide-react';
-import { apiFetch } from '../../lib/api';
+import { apiFetch, ApiError } from '../../lib/api';
 import { useApp } from '../../context/AppContext';
 import { t } from '../../i18n/translations';
 import { MobileShell } from '../../components/MobileShell';
+import { ProfileAvatarUploader } from '../../components/ProfileAvatarUploader';
 
 interface PartnerLink {
   id: string;
@@ -54,12 +55,25 @@ export const MotherProfilePage: React.FC = () => {
 
   const [openSection, setOpenSection] = useState<'personal' | 'privacy' | 'records' | 'theme' | 'notifs'>('personal');
   const [editing, setEditing] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileFeedback, setProfileFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [form, setForm] = useState({
     fullName: user?.full_name || '',
     phone: user?.phone || '',
     address: user?.address || '',
     bloodType: user?.blood_type || '',
   });
+
+  useEffect(() => {
+    if (user) {
+      setForm({
+        fullName: user.full_name || '',
+        phone: user.phone || '',
+        address: user.address || '',
+        bloodType: user.blood_type || '',
+      });
+    }
+  }, [user]);
   const [partnerLink, setPartnerLink] = useState<PartnerLink | null>(null);
   const [docAuths, setDocAuths] = useState<DocAuth[]>([]);
   const [records, setRecords] = useState<MedicalDoc[]>([]);
@@ -123,12 +137,28 @@ export const MotherProfilePage: React.FC = () => {
   }, []);
 
   const saveProfile = async () => {
-    await apiFetch('/api/auth/profile', {
-      method: 'PATCH',
-      body: JSON.stringify(form),
-    });
-    await refreshMe();
-    setEditing(false);
+    setSavingProfile(true);
+    setProfileFeedback(null);
+    try {
+      await apiFetch('/api/auth/profile', {
+        method: 'PATCH',
+        body: JSON.stringify(form),
+      });
+      await refreshMe();
+      setEditing(false);
+      setProfileFeedback({
+        type: 'ok',
+        text: t(lang, 'Profile updated ♥', 'প্রোফাইল আপডেট হয়েছে ♥'),
+      });
+      setTimeout(() => setProfileFeedback(null), 2500);
+    } catch (err) {
+      setProfileFeedback({
+        type: 'err',
+        text: err instanceof ApiError ? err.message : t(lang, 'Could not update profile.', 'প্রোফাইল আপডেট করা যায়নি।'),
+      });
+    } finally {
+      setSavingProfile(false);
+    }
   };
 
   const toggleConsent = async (field: string, value: boolean) => {
@@ -171,11 +201,9 @@ export const MotherProfilePage: React.FC = () => {
       <div className="px-4 sm:px-6 pt-6 pb-8 space-y-5">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-5 space-y-4">
-        {/* Avatar Header matching Figma */}
+        {/* Avatar Header with Photo Upload */}
         <div className="flex flex-col items-center text-center">
-          <div className="w-24 h-24 rounded-full bg-gradient-to-br from-[#784BA8] to-[#A78BFA] text-white font-display text-4xl font-bold flex items-center justify-center shadow-mj border-4 border-white">
-            {(user?.full_name || 'A')[0]}
-          </div>
+          <ProfileAvatarUploader />
           <h1 className="font-display text-2xl font-bold text-[#240E47] mt-3">
             {user?.full_name}
           </h1>
@@ -190,6 +218,15 @@ export const MotherProfilePage: React.FC = () => {
           >
             {editing ? t(lang, 'Cancel Edit', 'বাতিল করুন') : t(lang, 'Edit Profile', 'প্রোফাইল সম্পাদনা')}
           </button>
+          {profileFeedback && (
+            <p
+              className={`mt-2 text-xs font-semibold ${
+                profileFeedback.type === 'ok' ? 'text-emerald-700' : 'text-rose-600'
+              }`}
+            >
+              {profileFeedback.text}
+            </p>
+          )}
         </div>
 
         {/* 1. Personal Information Accordion */}
@@ -243,10 +280,11 @@ export const MotherProfilePage: React.FC = () => {
                   />
                   <button
                     type="button"
+                    disabled={savingProfile}
                     onClick={saveProfile}
-                    className="w-full mj-btn-primary py-2.5 rounded-xl font-bold"
+                    className="w-full mj-btn-primary py-2.5 rounded-xl font-bold disabled:opacity-60"
                   >
-                    Save Changes
+                    {savingProfile ? t(lang, 'Saving...', 'সংরক্ষণ হচ্ছে...') : t(lang, 'Save Changes', 'পরিবর্তন সংরক্ষণ করুন')}
                   </button>
                 </div>
               ) : (

@@ -141,6 +141,7 @@ export async function syncProfileToSupabase(profile: Record<string, unknown>): P
     blood_type: profile.blood_type ? String(profile.blood_type) : null,
     address: profile.address ? String(profile.address) : null,
     dob: profile.dob ? String(profile.dob) : null,
+    avatar_url: profile.avatar_url ? String(profile.avatar_url) : null,
     preferred_lang: profile.preferred_lang === 'bn' ? 'bn' : 'en',
   });
   if (error) enqueue({ table: 'profiles', op: 'upsert', payload: profile });

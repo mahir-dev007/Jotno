@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import type { Request, Response, NextFunction } from 'express';
-import { db, generateId } from './db.js';
+import { dbGet, dbRun, generateId } from './db.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'matri-jotno-dev-secret-change-in-production-2026';
 
@@ -14,6 +14,14 @@ export interface AuthPayload {
 
 export interface AuthedRequest extends Request {
   user?: AuthPayload;
+}
+
+export function asyncHandler(
+  fn: (req: AuthedRequest, res: Response, next: NextFunction) => Promise<void> | void
+) {
+  return (req: AuthedRequest, res: Response, next: NextFunction): void => {
+    Promise.resolve(fn(req, res, next)).catch(next);
+  };
 }
 
 // Simple login attempt tracker (Section 3.3 login attempt monitoring)
@@ -67,17 +75,21 @@ export function logAccess(
   resourceType: string,
   resourceId?: string
 ): void {
-  try {
-    db.prepare(
-      `INSERT INTO access_logs (id, actor_id, actor_role, action, resource_type, resource_id)
-       VALUES (?, ?, ?, ?, ?, ?)`
-    ).run(generateId('log'), actorId, actorRole, action, resourceType, resourceId || null);
-  } catch {
+  void dbRun(
+    `INSERT INTO access_logs (id, actor_id, actor_role, action, resource_type, resource_id)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    generateId('log'),
+    actorId,
+    actorRole,
+    action,
+    resourceType,
+    resourceId || null
+  ).catch(() => {
     // Never break request flow on audit insert failure
-  }
+  });
 }
 
-export function requireAuth(req: AuthedRequest, res: Response, next: NextFunction): void {
+export const requireAuth = asyncHandler(async (req: AuthedRequest, res: Response, next: NextFunction) => {
   const header = req.headers.authorization;
   if (!header || !header.startsWith('Bearer ')) {
     res.status(401).json({ error: 'Authentication required' });
@@ -89,9 +101,14 @@ export function requireAuth(req: AuthedRequest, res: Response, next: NextFunctio
     res.status(401).json({ error: 'Session expired or invalid. Please log in again.' });
     return;
   }
+  const exists = await dbGet<{ id: string }>('SELECT id FROM users WHERE id = ?', payload.userId);
+  if (!exists) {
+    res.status(401).json({ error: 'Account session expired. Please log in again.' });
+    return;
+  }
   req.user = payload;
   next();
-}
+});
 
 export function requireRole(...roles: UserRole[]) {
   return (req: AuthedRequest, res: Response, next: NextFunction): void => {
@@ -108,14 +125,15 @@ export function requireRole(...roles: UserRole[]) {
   };
 }
 
-export function requireVerifiedDoctor(req: AuthedRequest, res: Response, next: NextFunction): void {
+export const requireVerifiedDoctor = asyncHandler(async (req: AuthedRequest, res: Response, next: NextFunction) => {
   if (!req.user || req.user.role !== 'doctor') {
     res.status(403).json({ error: 'Doctor access required' });
     return;
   }
-  const profile = db
-    .prepare('SELECT verification_status FROM doctor_profiles WHERE user_id = ?')
-    .get(req.user.userId) as { verification_status: string } | undefined;
+  const profile = await dbGet<{ verification_status: string }>(
+    'SELECT verification_status FROM doctor_profiles WHERE user_id = ?',
+    req.user.userId
+  );
 
   if (!profile || profile.verification_status !== 'approved') {
     res.status(403).json({
@@ -125,4 +143,4 @@ export function requireVerifiedDoctor(req: AuthedRequest, res: Response, next: N
     return;
   }
   next();
-}
+});

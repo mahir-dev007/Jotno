@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
 import cors from 'cors';
-import { initDatabase } from './db.js';
+import { getDbMode, initDatabase } from './db.js';
 import authRoutes from './routes/auth.js';
 import motherRoutes from './routes/mother.js';
 import fatherRoutes from './routes/father.js';
@@ -32,6 +32,7 @@ app.get('/api/health', async (_req, res) => {
     status: 'ok',
     app: 'Matri-Jotno',
     bengaliName: 'মাতৃ যত্ন',
+    dbMode: getDbMode(),
     ai,
   });
 });

@@ -21,6 +21,7 @@ import { apiFetch } from '../../lib/api';
 import { useApp } from '../../context/AppContext';
 import { LotusLogo } from '../../components/Artwork';
 import { LanguageToggle } from '../../components/MobileShell';
+import { ProfileAvatarUploader } from '../../components/ProfileAvatarUploader';
 
 interface DashboardData {
   stats: {
@@ -669,7 +670,13 @@ export const DoctorDashboardPage: React.FC = () => {
 
           {tab === 'settings' && (
             <form onSubmit={saveSettings} className="mj-card rounded-3xl p-5 space-y-4">
-              <h2 className="font-display text-2xl font-bold text-[#240E47]">Consultation Schedule & Profile</h2>
+              <div className="flex flex-col sm:flex-row items-center gap-4 pb-3 border-b border-purple-100">
+                <ProfileAvatarUploader sizeClass="w-20 h-20" />
+                <div className="text-center sm:text-left">
+                  <h2 className="font-display text-2xl font-bold text-[#240E47]">Consultation Schedule & Profile</h2>
+                  <p className="text-xs text-gray-500">Your profile photo and schedule are visible to mothers seeking care.</p>
+                </div>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 <div>
                   <label className="font-bold text-[#240E47]">Consultation Fee (BDT ৳)</label>

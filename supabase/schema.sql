@@ -16,6 +16,7 @@ create table if not exists public.profiles (
   blood_type text,
   address text,
   dob text,
+  avatar_url text,
   preferred_lang text not null default 'en' check (preferred_lang in ('en', 'bn')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()

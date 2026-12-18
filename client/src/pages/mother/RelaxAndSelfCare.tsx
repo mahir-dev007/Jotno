@@ -17,8 +17,8 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
-import { apiFetch } from '../../lib/api';
-import { readLocalCache, syncSelfCareToSupabase } from '../../lib/syncStore';
+import { apiFetch, ApiError } from '../../lib/api';
+import { readLocalCache, syncSelfCareToSupabase, writeLocalCache } from '../../lib/syncStore';
 import { useApp } from '../../context/AppContext';
 import { t } from '../../i18n/translations';
 import { MeditationIllustration, MotherBabyIllustration } from '../../components/Artwork';
@@ -128,38 +128,86 @@ interface HydrationSession {
   subtitle: string;
 }
 
+const DEFAULT_HYDRATION_SESSIONS: HydrationSession[] = [
+  { id: 'morning', label: 'Morning', ml: 400, subtitle: 'Start gently with your first sips.' },
+  { id: 'late_morning', label: 'Late Morning', ml: 400, subtitle: 'A calm pause to refresh and recharge.' },
+  { id: 'afternoon', label: 'Afternoon', ml: 500, subtitle: 'Keep a glass nearby while you rest.' },
+  { id: 'evening', label: 'Evening', ml: 400, subtitle: 'A little refill for a softer evening.' },
+  { id: 'night', label: 'Night', ml: 300, subtitle: 'Finish your day with gentle care.' },
+];
+
 export const DrinkWaterPage: React.FC = () => {
-  const { lang } = useApp();
-  const [sessions, setSessions] = useState<HydrationSession[]>([]);
+  const { user, lang } = useApp();
+  const [sessions, setSessions] = useState<HydrationSession[]>(DEFAULT_HYDRATION_SESSIONS);
   const [completedIds, setCompletedIds] = useState<string[]>([]);
   const [totalMl, setTotalMl] = useState(0);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const goalMl = 2000;
+  const todayKey = `hydration_${user?.id || 'anon'}_${new Date().toISOString().slice(0, 10)}`;
 
   useEffect(() => {
-    const cached = readLocalCache<{ completedIds?: string[]; totalMl?: number } | null>('selfcare_hydration', null);
+    const cached = readLocalCache<{ completedIds?: string[]; totalMl?: number } | null>(todayKey, null);
+    if (cached?.completedIds) {
+      setCompletedIds(cached.completedIds);
+      setTotalMl(cached.totalMl || 0);
+    }
     apiFetch<{ sessions: HydrationSession[]; completedIds: string[]; totalMl: number }>(
       '/api/mother/hydration'
     )
       .then((d) => {
-        setSessions(d.sessions || []);
-        const ids = d.completedIds && d.completedIds.length > 0 ? d.completedIds : cached?.completedIds || [];
+        if (d.sessions && d.sessions.length > 0) setSessions(d.sessions);
+        const ids = Array.isArray(d.completedIds) ? d.completedIds : [];
+        const ml = typeof d.totalMl === 'number' ? d.totalMl : 0;
         setCompletedIds(ids);
-        setTotalMl(d.totalMl || cached?.totalMl || 0);
+        setTotalMl(ml);
+        writeLocalCache(todayKey, { completedIds: ids, totalMl: ml });
       })
-      .catch(() => {});
-  }, []);
+      .catch(() => {
+        // Keep user+date-scoped local cache if temporarily offline
+      });
+  }, [todayKey]);
 
   const toggleSession = async (id: string) => {
+    const prevIds = completedIds;
+    const prevMl = totalMl;
     const next = completedIds.includes(id)
       ? completedIds.filter((x) => x !== id)
       : [...completedIds, id];
+    const optimisticMl = sessions.reduce((sum, s) => (next.includes(s.id) ? sum + s.ml : sum), 0);
+
     setCompletedIds(next);
-    const res = await apiFetch<{ totalMl: number; completedIds: string[] }>('/api/mother/hydration', {
-      method: 'PUT',
-      body: JSON.stringify({ completedIds: next }),
-    });
-    setTotalMl(res.totalMl);
-    syncSelfCareToSupabase('hydration', { completedIds: next, totalMl: res.totalMl }).catch(() => {});
+    setTotalMl(optimisticMl);
+    setSavingId(id);
+    setFeedback(null);
+
+    try {
+      const res = await apiFetch<{ totalMl: number; completedIds: string[] }>('/api/mother/hydration', {
+        method: 'PUT',
+        body: JSON.stringify({ completedIds: next }),
+      });
+      setCompletedIds(res.completedIds);
+      setTotalMl(res.totalMl);
+      writeLocalCache(todayKey, { completedIds: res.completedIds, totalMl: res.totalMl });
+      syncSelfCareToSupabase('hydration', { completedIds: res.completedIds, totalMl: res.totalMl }).catch(() => {});
+      setFeedback({
+        type: 'ok',
+        text: t(lang, 'Water intake saved ♥', 'পানি পানের তথ্য সংরক্ষিত হয়েছে ♥'),
+      });
+      setTimeout(() => setFeedback(null), 2000);
+    } catch (err) {
+      setCompletedIds(prevIds);
+      setTotalMl(prevMl);
+      setFeedback({
+        type: 'err',
+        text:
+          err instanceof ApiError
+            ? err.message
+            : t(lang, 'Could not save water intake. Please try again.', 'পানি পানের তথ্য সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।'),
+      });
+    } finally {
+      setSavingId(null);
+    }
   };
 
   const pct = Math.min(100, Math.round((totalMl / goalMl) * 100));
@@ -230,14 +278,26 @@ export const DrinkWaterPage: React.FC = () => {
         </div>
 
         <div className="space-y-3">
+          {feedback && (
+            <div
+              className={`px-3.5 py-2.5 rounded-2xl text-xs font-semibold ${
+                feedback.type === 'ok'
+                  ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+                  : 'bg-rose-50 border border-rose-200 text-rose-700'
+              }`}
+            >
+              {feedback.text}
+            </div>
+          )}
           {sessions.map((s) => {
             const done = completedIds.includes(s.id);
             return (
               <button
                 key={s.id}
                 type="button"
+                disabled={savingId === s.id}
                 onClick={() => toggleSession(s.id)}
-                className={`w-full mj-card rounded-2xl p-4 flex items-center gap-3.5 text-left transition ${
+                className={`w-full mj-card rounded-2xl p-4 flex items-center gap-3.5 text-left transition disabled:opacity-70 ${
                   done ? 'ring-2 ring-[#784BA8]/50 bg-purple-50/70' : ''
                 }`}
               >
@@ -357,6 +417,8 @@ export const SleepTrackerPage: React.FC = () => {
   const [logs, setLogs] = useState<SleepLog[]>([]);
   const [showHistory, setShowHistory] = useState(false);
   const [savedToast, setSavedToast] = useState('');
+  const [sleepError, setSleepError] = useState('');
+  const [savingSleep, setSavingSleep] = useState(false);
 
   const loadLogs = () => {
     apiFetch<{ logs: SleepLog[] }>('/api/mother/sleep')
@@ -375,21 +437,29 @@ export const SleepTrackerPage: React.FC = () => {
   const handleSave = async () => {
     const mins = calculatedMins ?? calcSleepMinutes(bedtime, wakeTime, !sleptWithoutWaking);
     setCalculatedMins(mins);
-    await apiFetch('/api/mother/sleep', {
-      method: 'POST',
-      body: JSON.stringify({
-        bedtime,
-        wakeTime,
-        wokeUpNight: !sleptWithoutWaking,
-        durationMinutes: mins,
-        quality,
-        wakeFeeling,
-      }),
-    });
-    syncSelfCareToSupabase('sleep', { bedtime, wakeTime, durationMinutes: mins, quality, wakeFeeling }).catch(() => {});
-    setSavedToast(t(lang, 'Sleep record saved gently ♥', 'ঘুমের তথ্য সংরক্ষিত হয়েছে ♥'));
-    loadLogs();
-    setTimeout(() => setSavedToast(''), 2500);
+    setSavingSleep(true);
+    setSleepError('');
+    try {
+      await apiFetch('/api/mother/sleep', {
+        method: 'POST',
+        body: JSON.stringify({
+          bedtime,
+          wakeTime,
+          wokeUpNight: !sleptWithoutWaking,
+          durationMinutes: mins,
+          quality,
+          wakeFeeling,
+        }),
+      });
+      syncSelfCareToSupabase('sleep', { bedtime, wakeTime, durationMinutes: mins, quality, wakeFeeling }).catch(() => {});
+      setSavedToast(t(lang, 'Sleep record saved gently ♥', 'ঘুমের তথ্য সংরক্ষিত হয়েছে ♥'));
+      loadLogs();
+      setTimeout(() => setSavedToast(''), 2500);
+    } catch (err) {
+      setSleepError(err instanceof ApiError ? err.message : t(lang, 'Could not save sleep record.', 'ঘুমের তথ্য সংরক্ষণ করা যায়নি।'));
+    } finally {
+      setSavingSleep(false);
+    }
   };
 
   const goalMins = 8 * 60;
@@ -555,12 +625,14 @@ export const SleepTrackerPage: React.FC = () => {
 
         <button
           type="button"
+          disabled={savingSleep}
           onClick={handleSave}
-          className="w-full mj-btn-primary py-3.5 rounded-2xl text-sm font-bold"
+          className="w-full mj-btn-primary py-3.5 rounded-2xl text-sm font-bold disabled:opacity-60"
         >
-          {t(lang, 'Save Sleep Record', 'ঘুমের তথ্য সংরক্ষণ করুন')}
+          {savingSleep ? t(lang, 'Saving...', 'সংরক্ষণ হচ্ছে...') : t(lang, 'Save Sleep Record', 'ঘুমের তথ্য সংরক্ষণ করুন')}
         </button>
-        {savedToast && <p className="text-center text-xs font-bold text-[#5E2B97]">{savedToast}</p>}
+        {savedToast && <p className="text-center text-xs font-bold text-emerald-700">{savedToast}</p>}
+        {sleepError && <p className="text-center text-xs font-bold text-rose-600">{sleepError}</p>}
 
         {/* My Sleep History collapsible chart */}
         <button
@@ -639,6 +711,8 @@ export const HobbiesPage: React.FC = () => {
   const [entries, setEntries] = useState<HobbyEntry[]>([]);
   const [journalTitle, setJournalTitle] = useState('');
   const [journalBody, setJournalBody] = useState('');
+  const [savingHobby, setSavingHobby] = useState(false);
+  const [hobbyFeedback, setHobbyFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [stitchCount, setStitchCount] = useState(0);
   const [rowCount, setRowCount] = useState(1);
 
@@ -658,32 +732,86 @@ export const HobbiesPage: React.FC = () => {
   }, []);
 
   const saveJournal = async () => {
-    if (!journalBody.trim()) return;
-    await apiFetch('/api/mother/hobbies', {
-      method: 'POST',
-      body: JSON.stringify({
-        hobbyType: 'journaling',
-        title: journalTitle.trim() || 'Quiet Reflection',
-        content: journalBody.trim(),
-      }),
-    });
-    setJournalTitle('');
-    setJournalBody('');
-    loadEntries();
+    if (!journalBody.trim()) {
+      setHobbyFeedback({
+        type: 'err',
+        text: t(lang, 'Please write a few words before saving.', 'সংরক্ষণ করার আগে কিছু লিখুন।'),
+      });
+      return;
+    }
+    setSavingHobby(true);
+    setHobbyFeedback(null);
+    try {
+      const title = journalTitle.trim() || 'Quiet Reflection';
+      const content = journalBody.trim();
+      await apiFetch('/api/mother/hobbies', {
+        method: 'POST',
+        body: JSON.stringify({
+          hobbyType: 'journaling',
+          title,
+          content,
+        }),
+      });
+      syncSelfCareToSupabase('journaling', { title, content }).catch(() => {});
+      setJournalTitle('');
+      setJournalBody('');
+      loadEntries();
+      setHobbyFeedback({
+        type: 'ok',
+        text: t(lang, 'Journal entry saved privately ♥', 'জার্নাল এন্ট্রি গোপনে সংরক্ষিত হয়েছে ♥'),
+      });
+      setTimeout(() => setHobbyFeedback(null), 2800);
+    } catch (err) {
+      setHobbyFeedback({
+        type: 'err',
+        text:
+          err instanceof ApiError
+            ? err.message
+            : t(lang, 'Could not save journal entry. Please try again.', 'জার্নাল সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।'),
+      });
+    } finally {
+      setSavingHobby(false);
+    }
+  };
+
+  const deleteEntry = async (id: string) => {
+    try {
+      await apiFetch(`/api/mother/hobbies/${id}`, { method: 'DELETE' });
+      setEntries((prev) => prev.filter((e) => e.id !== id));
+    } catch {
+      // ignore
+    }
   };
 
   const saveDrawing = async () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    await apiFetch('/api/mother/hobbies', {
-      method: 'POST',
-      body: JSON.stringify({
-        hobbyType: 'drawing',
-        title: 'Lavender Sketch',
-        drawingDataUrl: canvas.toDataURL('image/png'),
-      }),
-    });
-    loadEntries();
+    setSavingHobby(true);
+    setHobbyFeedback(null);
+    try {
+      await apiFetch('/api/mother/hobbies', {
+        method: 'POST',
+        body: JSON.stringify({
+          hobbyType: 'drawing',
+          title: 'Lavender Sketch',
+          drawingDataUrl: canvas.toDataURL('image/png'),
+        }),
+      });
+      syncSelfCareToSupabase('drawing', { title: 'Lavender Sketch' }).catch(() => {});
+      loadEntries();
+      setHobbyFeedback({
+        type: 'ok',
+        text: t(lang, 'Artwork saved ♥', 'আঁকা ছবি সংরক্ষিত হয়েছে ♥'),
+      });
+      setTimeout(() => setHobbyFeedback(null), 2800);
+    } catch (err) {
+      setHobbyFeedback({
+        type: 'err',
+        text: err instanceof ApiError ? err.message : t(lang, 'Could not save artwork.', 'ছবি সংরক্ষণ করা যায়নি।'),
+      });
+    } finally {
+      setSavingHobby(false);
+    }
   };
 
   const getCoords = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -768,13 +896,40 @@ export const HobbiesPage: React.FC = () => {
               onChange={(e) => setJournalBody(e.target.value)}
               className="w-full p-3 rounded-xl border border-purple-200 text-xs"
             />
-            <button type="button" onClick={saveJournal} className="w-full mj-btn-primary py-2.5 rounded-xl text-xs font-bold">
-              Save Journal Entry
+            <button
+              type="button"
+              disabled={savingHobby}
+              onClick={saveJournal}
+              className="w-full mj-btn-primary py-2.5 rounded-xl text-xs font-bold disabled:opacity-60"
+            >
+              {savingHobby
+                ? t(lang, 'Saving...', 'সংরক্ষণ হচ্ছে...')
+                : t(lang, 'Save Journal Entry', 'জার্নাল সংরক্ষণ করুন')}
             </button>
-            {entries.filter((e) => e.hobby_type === 'journaling').slice(0, 3).map((e) => (
-              <div key={e.id} className="p-3 rounded-xl bg-purple-50 text-xs">
-                <p className="font-bold text-[#240E47]">{e.title}</p>
-                <p className="text-gray-600 mt-0.5">{e.content}</p>
+            {hobbyFeedback && (
+              <p
+                className={`text-xs font-semibold text-center ${
+                  hobbyFeedback.type === 'ok' ? 'text-emerald-700' : 'text-rose-600'
+                }`}
+              >
+                {hobbyFeedback.text}
+              </p>
+            )}
+            {entries.filter((e) => e.hobby_type === 'journaling').map((e) => (
+              <div key={e.id} className="p-3 rounded-xl bg-purple-50 text-xs flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-bold text-[#240E47]">{e.title}</p>
+                  <p className="text-gray-600 mt-0.5 whitespace-pre-wrap">{e.content}</p>
+                  <p className="text-[10px] text-gray-400 mt-1">{String(e.created_at).slice(0, 16).replace('T', ' ')}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => deleteEntry(e.id)}
+                  className="text-gray-400 hover:text-rose-600 p-1 shrink-0"
+                  title="Delete entry"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
               </div>
             ))}
           </div>
@@ -819,9 +974,43 @@ export const HobbiesPage: React.FC = () => {
               onPointerLeave={() => setDrawing(false)}
               className="w-full h-48 rounded-2xl bg-[#FAF6FF] border border-purple-200 touch-none cursor-crosshair"
             />
-            <button type="button" onClick={saveDrawing} className="w-full mj-btn-primary py-2.5 rounded-xl text-xs font-bold">
-              Save Artwork
+            <button
+              type="button"
+              disabled={savingHobby}
+              onClick={saveDrawing}
+              className="w-full mj-btn-primary py-2.5 rounded-xl text-xs font-bold disabled:opacity-60"
+            >
+              {savingHobby ? t(lang, 'Saving...', 'সংরক্ষণ হচ্ছে...') : t(lang, 'Save Artwork', 'ছবি সংরক্ষণ করুন')}
             </button>
+            {hobbyFeedback && (
+              <p
+                className={`text-xs font-semibold text-center ${
+                  hobbyFeedback.type === 'ok' ? 'text-emerald-700' : 'text-rose-600'
+                }`}
+              >
+                {hobbyFeedback.text}
+              </p>
+            )}
+            {entries.filter((e) => e.hobby_type === 'drawing' && e.drawing_data_url).length > 0 && (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2">
+                {entries
+                  .filter((e) => e.hobby_type === 'drawing' && e.drawing_data_url)
+                  .slice(0, 6)
+                  .map((d) => (
+                    <div key={d.id} className="relative rounded-xl overflow-hidden border border-purple-100 bg-white">
+                      <img src={d.drawing_data_url!} alt={d.title} className="w-full h-24 object-contain" />
+                      <button
+                        type="button"
+                        onClick={() => deleteEntry(d.id)}
+                        className="absolute top-1 right-1 p-1 rounded-full bg-white/80 text-gray-500 hover:text-rose-600"
+                        title="Delete artwork"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            )}
           </div>
         )}
 

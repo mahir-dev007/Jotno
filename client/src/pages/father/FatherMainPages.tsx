@@ -22,6 +22,7 @@ import { apiFetch, ApiError } from '../../lib/api';
 import { useApp } from '../../context/AppContext';
 import { FATHER_GUIDELINES, t } from '../../i18n/translations';
 import { MobileShell } from '../../components/MobileShell';
+import { ProfileAvatarUploader } from '../../components/ProfileAvatarUploader';
 
 interface ChecklistItem {
   id: string;
@@ -76,7 +77,7 @@ export const FatherDashboardPage: React.FC = () => {
     }).catch(() => {});
   };
 
-  const firstName = (user?.full_name || 'Arif').split(' ')[0];
+  const firstName = (user?.full_name || 'Friend').split(' ')[0];
   const doneCount = checklist.filter((c) => c.done).length;
   const moodKey = partnerUpdate.currentMood || 'tired';
   const moodInfo = MOOD_META[moodKey] || MOOD_META.tired;
@@ -717,9 +718,7 @@ export const FatherProfilePage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-5 space-y-4">
         <div className="flex flex-col items-center text-center">
-          <div className="w-24 h-24 rounded-full bg-gradient-to-br from-[#784BA8] to-[#A78BFA] text-white font-display text-4xl font-bold flex items-center justify-center shadow-mj border-4 border-white">
-            {(user?.full_name || 'A')[0]}
-          </div>
+          <ProfileAvatarUploader />
           <h1 className="font-display text-2xl font-bold text-[#240E47] mt-3">{user?.full_name}</h1>
           <p className="text-xs text-gray-500">@{user?.username} · Father Account</p>
         </div>
@@ -759,7 +758,7 @@ export const FatherProfilePage: React.FC = () => {
               type="text"
               value={linkCode}
               onChange={(e) => setLinkCode(e.target.value)}
-              placeholder="e.g. MJ-AYSHA1"
+              placeholder="e.g. MJ-XXXXXX"
               className="flex-1 px-3 py-2 rounded-xl border border-purple-200 text-xs uppercase bg-white"
             />
             <button type="submit" className="px-4 py-2 rounded-xl bg-[#5E2B97] text-white text-xs font-bold">

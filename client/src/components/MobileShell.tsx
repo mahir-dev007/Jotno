@@ -197,8 +197,12 @@ export const MobileShell: React.FC<MobileShellProps> = ({
           <div className="pt-4 border-t border-purple-100 space-y-3">
             {user && (
               <div className="flex items-center gap-3 px-2">
-                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#784BA8] to-[#A78BFA] text-white font-bold text-sm flex items-center justify-center shrink-0">
-                  {user.full_name[0]}
+                <div className="w-9 h-9 rounded-full overflow-hidden bg-gradient-to-br from-[#784BA8] to-[#A78BFA] text-white font-bold text-sm flex items-center justify-center shrink-0">
+                  {user.avatar_url ? (
+                    <img src={user.avatar_url} alt={user.full_name} className="w-full h-full object-cover" />
+                  ) : (
+                    user.full_name[0]
+                  )}
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-[#240E47] truncate">{user.full_name}</p>

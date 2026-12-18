@@ -22,6 +22,7 @@ export interface UserProfile {
   address?: string | null;
   email: string;
   blood_type?: string | null;
+  avatar_url?: string | null;
   preferred_lang: Lang;
   theme_accent?: string;
 }
@@ -150,6 +151,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const logout = useCallback(() => {
     setStoredToken(null);
     writeLocalCache('session_user', null);
+    writeLocalCache('profile', null);
+    writeLocalCache('chat_mother', []);
+    writeLocalCache('chat_father', []);
     syncSupabaseSignOut().catch(() => {});
     setUser(null);
     setDoctorProfile(null);

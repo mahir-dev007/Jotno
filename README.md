@@ -88,7 +88,7 @@ npm --prefix server install
    VITE_SUPABASE_URL=https://your-project-ref.supabase.co
    VITE_SUPABASE_ANON_KEY=your-supabase-publishable-or-anon-key
    ```
-4. *(Optional)* Copy `server/.env.example` to `server/.env` to add a free `GEMINI_API_KEY` or `GROQ_API_KEY` (or leave blank to auto-connect local Ollama / built-in empathetic companion).
+4. Configure `server/.env` (from `server/.env.example`) with your Supabase PostgreSQL connection string (`DATABASE_URL`) and optional free `GEMINI_API_KEY` or `GROQ_API_KEY`.
 
 ### 3. Run Locally
 ```bash
@@ -100,14 +100,8 @@ npm run build
 npm start
 ```
 
-### Demo Accounts (Password: `JotnoDemo24!`)
-| Role | Email |
-| :--- | :--- |
-| **Mother** | `aysha@matrijotno.app` |
-| **Father** | `arif@matrijotno.app` |
-| **Verified Doctor** | `dr.ayesha@matrijotno.app` |
-| **Pending Doctor** | `jotno.doctor.demo@gmail.com` |
-| **Admin Governance** | `admin@matrijotno.app` |
+### Getting Started
+Create a real account directly from the app as a **Mother**, **Father**, or **Doctor / Mental Health Professional**—all user profiles, profile photos, hydration logs, journals, sleep records, mood entries, EPDS screenings, and AI conversations persist directly in **Supabase PostgreSQL** with zero pre-seeded dummy data.
 
 ---
 

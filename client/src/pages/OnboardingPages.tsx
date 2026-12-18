@@ -11,7 +11,6 @@ import {
   MapPin,
   Phone,
   ShieldCheck,
-  Sparkles,
   User,
 } from 'lucide-react';
 import { apiFetch, ApiError } from '../lib/api';
@@ -28,43 +27,7 @@ import { LanguageToggle, MobileShell } from '../components/MobileShell';
 
 export const SplashPage: React.FC = () => {
   const navigate = useNavigate();
-  const { lang, setSession } = useApp();
-  const [showDemo, setShowDemo] = useState(false);
-  const [busyRole, setBusyRole] = useState<string | null>(null);
-
-  const quickDemoLogin = async (email: string) => {
-    setBusyRole(email);
-    try {
-      const res = await apiFetch<{
-        token: string;
-        user: UserProfile;
-        doctorProfile?: DoctorProfile | null;
-        hasCompletedScreening?: boolean;
-      }>('/api/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({ identifier: email, password: 'JotnoDemo24!' }),
-      });
-      setSession(res);
-      if (res.user.email) {
-        syncSupabaseSignIn(res.user.email, 'JotnoDemo24!').catch(() => {});
-      }
-      if (res.user.role === 'mother') {
-        navigate(res.hasCompletedScreening ? '/mother/home' : '/mother/screening/intro');
-      } else if (res.user.role === 'father') {
-        navigate('/father/dashboard');
-      } else if (res.user.role === 'doctor') {
-        navigate(
-          res.doctorProfile?.verification_status === 'approved'
-            ? '/doctor/dashboard'
-            : '/doctor/under-review'
-        );
-      } else {
-        navigate('/admin/verification');
-      }
-    } finally {
-      setBusyRole(null);
-    }
-  };
+  const { lang } = useApp();
 
   return (
     <div className="relative min-h-screen w-full mj-splash-bg overflow-hidden text-white flex flex-col justify-between">
@@ -183,39 +146,6 @@ export const SplashPage: React.FC = () => {
               >
                 {t(lang, 'Log In', 'লগ ইন করুন')}
               </button>
-
-              {/* Quick Demo Switcher */}
-              <div className="pt-2 text-center">
-                <button
-                  type="button"
-                  onClick={() => setShowDemo((v) => !v)}
-                  className="inline-flex items-center gap-1.5 text-xs text-purple-200/90 hover:text-white underline underline-offset-4"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  {t(lang, 'Quick Demo Accounts (Mother / Father / Doctor / Admin)', 'ডেমো অ্যাকাউন্ট (মা / বাবা / ডাক্তার / অ্যাডমিন)')}
-                </button>
-                {showDemo && (
-                  <div className="mt-3 p-3 rounded-2xl bg-[#1A0838]/90 border border-purple-300/30 backdrop-blur-md grid grid-cols-2 gap-2 text-left">
-                    {[
-                      { label: 'Mother (Aysha)', email: 'aysha@matrijotno.app' },
-                      { label: 'Father (Arif)', email: 'arif@matrijotno.app' },
-                      { label: 'Doctor (Verified)', email: 'dr.ayesha@matrijotno.app' },
-                      { label: 'Doctor (Pending)', email: 'jotno.doctor.demo@gmail.com' },
-                      { label: 'Admin Verifier', email: 'admin@matrijotno.app' },
-                    ].map((d) => (
-                      <button
-                        key={d.email}
-                        type="button"
-                        disabled={busyRole !== null}
-                        onClick={() => quickDemoLogin(d.email)}
-                        className="px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium text-purple-100 transition truncate"
-                      >
-                        {busyRole === d.email ? '...' : d.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
             </div>
           </div>
         </div>
@@ -775,14 +705,14 @@ export const LoginPage: React.FC = () => {
   const requestReset = async () => {
     setResetMsg('');
     try {
-      const res = await apiFetch<{ message: string; demoResetCode?: string }>('/api/auth/forgot-password', {
+      const res = await apiFetch<{ message: string; resetCode?: string }>('/api/auth/forgot-password', {
         method: 'POST',
         body: JSON.stringify({ email: resetEmail }),
       });
       setResetMsg(
-        res.demoResetCode ? `${res.message} Demo code: ${res.demoResetCode}` : res.message
+        res.resetCode ? `${res.message} Code: ${res.resetCode}` : res.message
       );
-      if (res.demoResetCode) setResetCode(res.demoResetCode);
+      if (res.resetCode) setResetCode(res.resetCode);
     } catch (err) {
       setResetMsg(err instanceof ApiError ? err.message : 'Could not request reset.');
     }
@@ -916,34 +846,6 @@ export const LoginPage: React.FC = () => {
             {resetMsg && <p className="text-xs text-[#5E2B97]">{resetMsg}</p>}
           </div>
         )}
-
-        {/* Helpful quick-fill credentials box */}
-        <div className="mt-7 mj-card-soft rounded-3xl p-4">
-          <p className="text-[11px] font-bold text-[#5E2B97] uppercase tracking-wider mb-2">
-            {t(lang, 'Sample Accounts (Password: JotnoDemo24!)', 'নমুনা অ্যাকাউন্ট (পাসওয়ার্ড: JotnoDemo24!)')}
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {[
-              { label: 'Mother', email: 'aysha@matrijotno.app' },
-              { label: 'Father', email: 'arif@matrijotno.app' },
-              { label: 'Verified Doctor', email: 'dr.ayesha@matrijotno.app' },
-              { label: 'Pending Doctor', email: 'jotno.doctor.demo@gmail.com' },
-              { label: 'Admin', email: 'admin@matrijotno.app' },
-            ].map((item) => (
-              <button
-                key={item.email}
-                type="button"
-                onClick={() => {
-                  setIdentifier(item.email);
-                  setPassword('JotnoDemo24!');
-                }}
-                className="px-2.5 py-1 rounded-full bg-white border border-purple-200 text-[11px] font-semibold text-[#3E1C71] hover:bg-purple-50"
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </div>
 
         <p className="text-center text-xs text-gray-600 mt-6">
           {t(lang, "Don't have an account?", 'অ্যাকাউন্ট নেই?')}{' '}

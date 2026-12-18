@@ -70,7 +70,7 @@ export const MotherHomePage: React.FC = () => {
     }
   };
 
-  const firstName = (user?.full_name || 'Aysha').split(' ')[0];
+  const firstName = (user?.full_name || 'Friend').split(' ')[0];
 
   return (
     <MobileShell bottomNav="mother" activeTab="home" title="Matri-Jotno">
