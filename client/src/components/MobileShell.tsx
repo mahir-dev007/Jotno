@@ -10,14 +10,46 @@ import {
   Heart,
   Home,
   LogOut,
+  Moon,
   PlayCircle,
   Sparkles,
+  Sun,
   User,
   Users,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { t } from '../i18n/translations';
 import { LavenderCornerLeaves, LotusLogo } from './Artwork';
+
+export const ThemeToggle: React.FC<{ darkSurface?: boolean }> = ({ darkSurface = false }) => {
+  const { theme, toggleTheme, lang } = useApp();
+  const isDark = theme === 'dark';
+  return (
+    <button
+      type="button"
+      onClick={toggleTheme}
+      aria-label={isDark ? t(lang, 'Switch to Light Mode', 'লাইট মোডে যান') : t(lang, 'Switch to Dark Mode', 'ডার্ক মোডে যান')}
+      title={isDark ? t(lang, 'Light Mode', 'লাইট মোড') : t(lang, 'Dark Mode', 'ডার্ক মোড')}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold transition shrink-0 ${
+        darkSurface
+          ? 'bg-white/15 border border-white/25 text-white hover:bg-white/25 backdrop-blur-md'
+          : 'bg-white/90 border border-purple-200/80 text-[#3E1C71] hover:bg-purple-50 shadow-sm'
+      }`}
+    >
+      {isDark ? (
+        <>
+          <Sun className="w-3.5 h-3.5 text-amber-300" />
+          <span className="hidden sm:inline">{t(lang, 'Light', 'লাইট')}</span>
+        </>
+      ) : (
+        <>
+          <Moon className="w-3.5 h-3.5 text-[#5E2B97]" />
+          <span className="hidden sm:inline">{t(lang, 'Dark', 'ডার্ক')}</span>
+        </>
+      )}
+    </button>
+  );
+};
 
 export const LanguageToggle: React.FC<{ dark?: boolean }> = ({ dark = false }) => {
   const { lang, setLang } = useApp();
@@ -255,7 +287,10 @@ export const MobileShell: React.FC<MobileShellProps> = ({
                   </span>
                 </div>
               </div>
-              <LanguageToggle />
+              <div className="flex items-center gap-2 shrink-0">
+                <ThemeToggle />
+                <LanguageToggle />
+              </div>
             </div>
           </header>
         )}

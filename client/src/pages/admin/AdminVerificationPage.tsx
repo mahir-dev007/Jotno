@@ -15,6 +15,7 @@ import {
 import { apiFetch, getStoredToken } from '../../lib/api';
 import { useApp } from '../../context/AppContext';
 import { LotusLogo } from '../../components/Artwork';
+import { ThemeToggle } from '../../components/MobileShell';
 
 interface DoctorApp {
   id: string;
@@ -165,16 +166,19 @@ export const AdminVerificationPage: React.FC = () => {
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              logout();
-              navigate('/');
-            }}
-            className="px-4 py-2 rounded-full bg-rose-50 text-rose-700 text-xs font-bold flex items-center gap-1.5"
-          >
-            <LogOut className="w-4 h-4" /> Sign Out
-          </button>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <button
+              type="button"
+              onClick={() => {
+                logout();
+                navigate('/');
+              }}
+              className="px-4 py-2 rounded-full bg-rose-50 text-rose-700 text-xs font-bold flex items-center gap-1.5"
+            >
+              <LogOut className="w-4 h-4" /> Sign Out
+            </button>
+          </div>
         </header>
 
         {toast && (

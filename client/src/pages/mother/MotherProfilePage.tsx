@@ -51,7 +51,7 @@ interface MedicalDoc {
 
 export const MotherProfilePage: React.FC = () => {
   const navigate = useNavigate();
-  const { user, lang, logout, refreshMe } = useApp();
+  const { user, lang, theme, setTheme, logout, refreshMe } = useApp();
 
   const [openSection, setOpenSection] = useState<'personal' | 'privacy' | 'records' | 'theme' | 'notifs'>('personal');
   const [editing, setEditing] = useState(false);
@@ -489,6 +489,43 @@ export const MotherProfilePage: React.FC = () => {
               ))}
             </div>
           )}
+        </div>
+
+        {/* 4.5 Appearance (Light / Dark Mode) */}
+        <div className="mj-card rounded-3xl p-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#EDE2FA] text-[#5E2B97] flex items-center justify-center shrink-0">
+              <Palette className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-[#240E47]">
+                {t(lang, 'Appearance Theme', 'থিম মোড (লাইট / ডার্ক)')}
+              </p>
+              <p className="text-[11px] text-gray-500">
+                {t(lang, 'Soft pastel day or cozy midnight lavender night', 'দিনের হালকা ল্যাভেন্ডার বা রাতের আরামদায়ক ডার্ক মোড')}
+              </p>
+            </div>
+          </div>
+          <div className="inline-flex rounded-full p-1 bg-purple-100/70 text-xs font-bold shrink-0">
+            <button
+              type="button"
+              onClick={() => setTheme('light')}
+              className={`px-3 py-1 rounded-full transition ${
+                theme === 'light' ? 'bg-[#5E2B97] text-white shadow-sm' : 'text-gray-500'
+              }`}
+            >
+              {t(lang, 'Light', 'লাইট')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTheme('dark')}
+              className={`px-3 py-1 rounded-full transition ${
+                theme === 'dark' ? 'bg-[#5E2B97] text-white shadow-sm' : 'text-gray-500'
+              }`}
+            >
+              {t(lang, 'Dark', 'ডার্ক')}
+            </button>
+          </div>
         </div>
 
         {/* 5. Legal Privacy, Data Portability & Account Deletion (PDF §8.2) */}

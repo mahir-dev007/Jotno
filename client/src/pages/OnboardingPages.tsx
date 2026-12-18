@@ -23,7 +23,7 @@ import {
   LotusLogo,
   MotherBabyIllustration,
 } from '../components/Artwork';
-import { LanguageToggle, MobileShell } from '../components/MobileShell';
+import { LanguageToggle, MobileShell, ThemeToggle } from '../components/MobileShell';
 
 export const SplashPage: React.FC = () => {
   const navigate = useNavigate();
@@ -72,7 +72,8 @@ export const SplashPage: React.FC = () => {
           <LotusLogo size={36} glowing />
           <span className="font-display text-lg font-semibold tracking-wide">Matri-Jotno · মাতৃ যত্ন</span>
         </div>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-2">
+          <ThemeToggle darkSurface />
           <LanguageToggle dark />
         </div>
       </header>

@@ -20,7 +20,7 @@ import {
 import { apiFetch } from '../../lib/api';
 import { useApp } from '../../context/AppContext';
 import { LotusLogo } from '../../components/Artwork';
-import { LanguageToggle } from '../../components/MobileShell';
+import { LanguageToggle, ThemeToggle } from '../../components/MobileShell';
 import { ProfileAvatarUploader } from '../../components/ProfileAvatarUploader';
 
 interface DashboardData {
@@ -289,6 +289,7 @@ export const DoctorDashboardPage: React.FC = () => {
             </div>
           </div>
           <div className="flex items-center gap-2.5">
+            <ThemeToggle />
             <LanguageToggle />
             <button
               type="button"

@@ -16,6 +16,17 @@
       rel="stylesheet"
     />
     <title>Matri-Jotno • মাতৃ যত্ন</title>
+    <script>
+      (function () {
+        try {
+          if (localStorage.getItem('mj_theme') === 'dark') {
+            document.documentElement.classList.add('dark');
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', '#120822');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body class="bg-[#F3EBFC] text-[#240E47] antialiased selection:bg-purple-200">
     <div id="root"></div>

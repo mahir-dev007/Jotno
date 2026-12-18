@@ -9,6 +9,7 @@ import {
 } from '../lib/syncStore';
 
 export type Lang = 'en' | 'bn';
+export type ThemeMode = 'light' | 'dark';
 export type UserRole = 'mother' | 'father' | 'doctor' | 'admin';
 
 export interface UserProfile {
@@ -51,6 +52,9 @@ interface AppContextValue {
   loading: boolean;
   lang: Lang;
   setLang: (lang: Lang) => void;
+  theme: ThemeMode;
+  setTheme: (theme: ThemeMode) => void;
+  toggleTheme: () => void;
   setSession: (data: {
     token: string;
     user: UserProfile;
@@ -73,6 +77,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const saved = localStorage.getItem('mj_lang');
     return saved === 'bn' ? 'bn' : 'en';
   });
+  const [theme, setThemeState] = useState<ThemeMode>(() => {
+    const saved = localStorage.getItem('mj_theme');
+    return saved === 'dark' ? 'dark' : 'light';
+  });
+
+  useEffect(() => {
+    const isDark = theme === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', isDark ? '#120822' : '#3E1C71');
+    }
+    // Sync native Android/iOS Capacitor StatusBar when running inside the mobile app
+    import('@capacitor/status-bar')
+      .then(({ StatusBar, Style }) => {
+        StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light }).catch(() => {});
+        StatusBar.setBackgroundColor({ color: isDark ? '#120822' : '#F3E8FF' }).catch(() => {});
+      })
+      .catch(() => {
+        // Web browser — ignore
+      });
+  }, [theme]);
+
+  const setTheme = useCallback((next: ThemeMode) => {
+    setThemeState(next);
+    localStorage.setItem('mj_theme', next);
+    if (getStoredToken()) {
+      apiFetch('/api/auth/profile', {
+        method: 'PATCH',
+        body: JSON.stringify({ themeAccent: next }),
+      }).catch(() => {});
+    }
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme(theme === 'dark' ? 'light' : 'dark');
+  }, [theme, setTheme]);
 
   const setLang = useCallback(
     (next: Lang) => {
@@ -109,6 +150,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (data.user.preferred_lang === 'bn' || data.user.preferred_lang === 'en') {
         setLangState(data.user.preferred_lang);
         localStorage.setItem('mj_lang', data.user.preferred_lang);
+      }
+      if (data.user.theme_accent === 'dark' || data.user.theme_accent === 'light') {
+        setThemeState(data.user.theme_accent);
+        localStorage.setItem('mj_theme', data.user.theme_accent);
       }
       flushPendingSyncQueue().catch(() => {});
     } catch {
@@ -168,6 +213,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         loading,
         lang,
         setLang,
+        theme,
+        setTheme,
+        toggleTheme,
         setSession,
         refreshMe,
         setHasCompletedScreening,

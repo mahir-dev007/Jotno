@@ -9,6 +9,14 @@
     background: linear-gradient(180deg, #efe4fc 0%, #f8f3ff 50%, #ede0fb 100%);
     color: #240e47;
     min-height: 100%;
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+
+  html.dark,
+  html.dark body {
+    background: linear-gradient(180deg, #0d061a 0%, #150a29 50%, #100720 100%);
+    color: #f3e8ff;
+    color-scheme: dark;
   }
 
   h1,
@@ -25,10 +33,23 @@
     linear-gradient(180deg, #f3e8ff 0%, #faf6ff 45%, #f2e6fe 100%);
 }
 
+html.dark .mj-screen-bg {
+  background: radial-gradient(circle at 12% 8%, rgba(139, 92, 246, 0.22) 0%, transparent 44%),
+    radial-gradient(circle at 92% 14%, rgba(168, 85, 247, 0.16) 0%, transparent 40%),
+    radial-gradient(circle at 18% 92%, rgba(124, 58, 237, 0.2) 0%, transparent 48%),
+    linear-gradient(180deg, #0e061c 0%, #160b2b 48%, #120824 100%);
+}
+
 .mj-splash-bg {
   background: radial-gradient(circle at 50% 34%, rgba(168, 85, 247, 0.45) 0%, transparent 48%),
     radial-gradient(circle at 50% 82%, rgba(192, 132, 252, 0.4) 0%, transparent 52%),
     linear-gradient(180deg, #12062b 0%, #240c52 38%, #4d1991 74%, #8236d6 100%);
+}
+
+html.dark .mj-splash-bg {
+  background: radial-gradient(circle at 50% 32%, rgba(147, 51, 234, 0.36) 0%, transparent 48%),
+    radial-gradient(circle at 50% 82%, rgba(168, 85, 247, 0.28) 0%, transparent 52%),
+    linear-gradient(180deg, #070212 0%, #120628 42%, #240c4d 78%, #3c1475 100%);
 }
 
 .mj-card {
@@ -38,9 +59,20 @@
   box-shadow: 0 10px 28px rgba(74, 34, 128, 0.07);
 }
 
+html.dark .mj-card {
+  background: rgba(31, 16, 57, 0.86);
+  border: 1px solid rgba(192, 132, 252, 0.2);
+  box-shadow: 0 12px 32px rgba(4, 1, 12, 0.48);
+}
+
 .mj-card-soft {
   background: rgba(246, 238, 255, 0.85);
   border: 1px solid rgba(139, 92, 206, 0.16);
+}
+
+html.dark .mj-card-soft {
+  background: rgba(44, 23, 78, 0.72);
+  border: 1px solid rgba(192, 132, 252, 0.22);
 }
 
 .mj-btn-primary {
@@ -48,6 +80,11 @@
   color: #ffffff;
   box-shadow: 0 8px 22px rgba(93, 43, 151, 0.28);
   transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+}
+
+html.dark .mj-btn-primary {
+  background: linear-gradient(135deg, #7c3aed 0%, #9333ea 100%);
+  box-shadow: 0 8px 24px rgba(124, 58, 237, 0.42);
 }
 
 .mj-btn-primary:hover:not(:disabled) {
@@ -62,6 +99,184 @@
 .mj-btn-primary:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+/* ============================================================================
+   Midnight Lavender Dark Mode — Cohesive Surface, Text & Control Overrides
+   Applies cleanly across all Web & Android Capacitor pages
+   ============================================================================ */
+
+html.dark .mj-screen-bg aside {
+  background-color: rgba(22, 11, 42, 0.92) !important;
+  border-color: rgba(192, 132, 252, 0.18) !important;
+}
+
+html.dark .mj-screen-bg header {
+  background-color: rgba(22, 11, 42, 0.86) !important;
+  border-color: rgba(192, 132, 252, 0.16) !important;
+}
+
+html.dark .mj-screen-bg nav.fixed {
+  background-color: rgba(20, 10, 39, 0.96) !important;
+  border-color: rgba(192, 132, 252, 0.2) !important;
+  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Light surfaces -> deep lavender twilight surfaces inside app screens */
+html.dark .mj-screen-bg .bg-white,
+html.dark .mj-screen-bg .bg-white\/95,
+html.dark .mj-screen-bg .bg-white\/90,
+html.dark .mj-screen-bg .bg-white\/85,
+html.dark .mj-screen-bg .bg-white\/80,
+html.dark .mj-screen-bg .bg-white\/75,
+html.dark .mj-screen-bg .bg-white\/70,
+html.dark .mj-screen-bg .bg-white\/60,
+html.dark .mj-screen-bg .bg-white\/50 {
+  background-color: rgba(34, 18, 62, 0.9) !important;
+}
+
+html.dark .mj-screen-bg .bg-purple-50,
+html.dark .mj-screen-bg .bg-purple-50\/90,
+html.dark .mj-screen-bg .bg-purple-50\/80,
+html.dark .mj-screen-bg .bg-purple-50\/70,
+html.dark .mj-screen-bg .bg-purple-50\/50,
+html.dark .mj-screen-bg .bg-\[\#FAF6FF\],
+html.dark .mj-screen-bg .bg-\[\#F7F1FE\],
+html.dark .mj-screen-bg .bg-\[\#F3EBFC\] {
+  background-color: rgba(48, 26, 86, 0.72) !important;
+}
+
+html.dark .mj-screen-bg .bg-purple-100,
+html.dark .mj-screen-bg .bg-purple-100\/70,
+html.dark .mj-screen-bg .bg-purple-100\/60,
+html.dark .mj-screen-bg .bg-\[\#EDE2FA\],
+html.dark .mj-screen-bg .bg-\[\#E9D7FA\] {
+  background-color: rgba(74, 38, 128, 0.58) !important;
+}
+
+html.dark .mj-screen-bg .bg-purple-200,
+html.dark .mj-screen-bg .bg-purple-200\/70 {
+  background-color: rgba(94, 48, 160, 0.65) !important;
+}
+
+html.dark .mj-screen-bg .from-\[\#F5ECFF\] {
+  --tw-gradient-from: rgba(58, 30, 102, 0.85) !important;
+  --tw-gradient-to: rgba(88, 36, 120, 0.6) !important;
+}
+
+/* Soft tinted alert/badge cards in dark mode */
+html.dark .mj-screen-bg .bg-emerald-50,
+html.dark .mj-screen-bg .bg-emerald-50\/90,
+html.dark .mj-screen-bg .bg-emerald-50\/80,
+html.dark .mj-screen-bg .bg-emerald-100 {
+  background-color: rgba(6, 78, 59, 0.45) !important;
+  border-color: rgba(52, 211, 153, 0.3) !important;
+}
+
+html.dark .mj-screen-bg .bg-rose-50,
+html.dark .mj-screen-bg .bg-rose-50\/80,
+html.dark .mj-screen-bg .bg-rose-100 {
+  background-color: rgba(136, 19, 55, 0.42) !important;
+  border-color: rgba(251, 113, 133, 0.35) !important;
+}
+
+html.dark .mj-screen-bg .bg-amber-50,
+html.dark .mj-screen-bg .bg-amber-100,
+html.dark .mj-screen-bg .bg-orange-100,
+html.dark .mj-screen-bg .bg-pink-50 {
+  background-color: rgba(88, 42, 118, 0.52) !important;
+  border-color: rgba(251, 191, 36, 0.28) !important;
+}
+
+/* Primary headings & purple text -> luminous lavender */
+html.dark .mj-screen-bg .text-\[\#240E47\],
+html.dark .mj-screen-bg .text-\[\#2E0F66\] {
+  color: #f5ecff !important;
+}
+
+html.dark .mj-screen-bg .text-\[\#3E1C71\],
+html.dark .mj-screen-bg .text-\[\#4A2574\] {
+  color: #e2ccf9 !important;
+}
+
+html.dark .mj-screen-bg .text-\[\#5E2B97\],
+html.dark .mj-screen-bg .text-\[\#6B3FA0\],
+html.dark .mj-screen-bg .text-\[\#784BA8\] {
+  color: #c89bff !important;
+}
+
+/* Body & muted gray text -> crisp soft lavender-gray */
+html.dark .mj-screen-bg .text-gray-800,
+html.dark .mj-screen-bg .text-gray-700 {
+  color: #e4d8f5 !important;
+}
+
+html.dark .mj-screen-bg .text-gray-600 {
+  color: #c7b6df !important;
+}
+
+html.dark .mj-screen-bg .text-gray-500 {
+  color: #a996c7 !important;
+}
+
+html.dark .mj-screen-bg .text-gray-400 {
+  color: #8f7ab0 !important;
+}
+
+/* Tinted status text in dark mode */
+html.dark .mj-screen-bg .text-emerald-950,
+html.dark .mj-screen-bg .text-emerald-900,
+html.dark .mj-screen-bg .text-emerald-800,
+html.dark .mj-screen-bg .text-emerald-700 {
+  color: #6ee7b7 !important;
+}
+
+html.dark .mj-screen-bg .text-rose-950,
+html.dark .mj-screen-bg .text-rose-800,
+html.dark .mj-screen-bg .text-rose-700,
+html.dark .mj-screen-bg .text-rose-600 {
+  color: #fda4af !important;
+}
+
+html.dark .mj-screen-bg .text-amber-800 {
+  color: #fcd34d !important;
+}
+
+/* Borders in dark mode */
+html.dark .mj-screen-bg .border-purple-50,
+html.dark .mj-screen-bg .border-purple-100,
+html.dark .mj-screen-bg .border-purple-100\/80,
+html.dark .mj-screen-bg .border-purple-200,
+html.dark .mj-screen-bg .border-purple-200\/80,
+html.dark .mj-screen-bg .border-purple-200\/70,
+html.dark .mj-screen-bg .border-purple-300,
+html.dark .mj-screen-bg .border-purple-300\/80 {
+  border-color: rgba(192, 132, 252, 0.24) !important;
+}
+
+html.dark .mj-screen-bg .border-white {
+  border-color: rgba(192, 132, 252, 0.35) !important;
+}
+
+/* Inputs, textareas & selects in dark mode */
+html.dark .mj-screen-bg input:not([type='checkbox']):not([type='radio']):not([type='file']),
+html.dark .mj-screen-bg textarea,
+html.dark .mj-screen-bg select {
+  background-color: #1a0c33 !important;
+  color: #f5ecff !important;
+  border-color: rgba(192, 132, 252, 0.32) !important;
+}
+
+html.dark .mj-screen-bg input::placeholder,
+html.dark .mj-screen-bg textarea::placeholder {
+  color: #9b84be !important;
+}
+
+/* Hover states in dark mode */
+html.dark .mj-screen-bg .hover\:bg-purple-50:hover,
+html.dark .mj-screen-bg .hover\:bg-purple-100:hover,
+html.dark .mj-screen-bg .hover\:bg-purple-100\/70:hover {
+  background-color: rgba(94, 48, 160, 0.45) !important;
 }
 
 @keyframes floatSlow {
@@ -103,4 +318,10 @@
 ::-webkit-scrollbar-thumb {
   background: rgba(119, 73, 178, 0.45);
   border-radius: 999px;
+}
+html.dark ::-webkit-scrollbar-track {
+  background: rgba(20, 10, 39, 0.8);
+}
+html.dark ::-webkit-scrollbar-thumb {
+  background: rgba(168, 85, 247, 0.45);
 }

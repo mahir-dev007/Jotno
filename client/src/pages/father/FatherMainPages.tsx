@@ -696,7 +696,7 @@ export const FatherConsultationPage: React.FC = () => {
 
 export const FatherProfilePage: React.FC = () => {
   const navigate = useNavigate();
-  const { user, lang, logout, refreshMe } = useApp();
+  const { user, lang, theme, setTheme, logout, refreshMe } = useApp();
   const [linkCode, setLinkCode] = useState('');
   const [linkMsg, setLinkMsg] = useState('');
   const [notifications, setNotifications] = useState<Array<{ id: string; title: string; body: string }>>([]);
@@ -830,6 +830,38 @@ export const FatherProfilePage: React.FC = () => {
           </div>
 
           <div className="lg:col-span-7 space-y-4">
+        {/* Appearance Theme (Light / Dark Mode) */}
+        <div className="mj-card rounded-3xl p-4 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-bold text-[#240E47]">
+              {t(lang, 'Appearance Theme', 'থিম মোড (লাইট / ডার্ক)')}
+            </p>
+            <p className="text-[11px] text-gray-500">
+              {t(lang, 'Switch between pastel light and midnight dark mode', 'লাইট ও রাতের ডার্ক মোডের মধ্যে পরিবর্তন করুন')}
+            </p>
+          </div>
+          <div className="inline-flex rounded-full p-1 bg-purple-100/70 text-xs font-bold shrink-0">
+            <button
+              type="button"
+              onClick={() => setTheme('light')}
+              className={`px-3 py-1 rounded-full transition ${
+                theme === 'light' ? 'bg-[#5E2B97] text-white shadow-sm' : 'text-gray-500'
+              }`}
+            >
+              {t(lang, 'Light', 'লাইট')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTheme('dark')}
+              className={`px-3 py-1 rounded-full transition ${
+                theme === 'dark' ? 'bg-[#5E2B97] text-white shadow-sm' : 'text-gray-500'
+              }`}
+            >
+              {t(lang, 'Dark', 'ডার্ক')}
+            </button>
+          </div>
+        </div>
+
         {/* Partner Link Code form */}
         <form onSubmit={handleLink} className="mj-card rounded-3xl p-4 space-y-3">
           <div className="flex items-center gap-2 text-sm font-bold text-[#240E47]">
