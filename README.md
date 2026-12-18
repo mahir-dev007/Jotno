@@ -34,17 +34,20 @@ Postpartum depression (PPD) frequently goes unspoken and unnoticed. Many new mot
 
 ## Solution & Core Features
 
-Jotno bridges the gap between unexpressed postpartum struggles and accessible daily care through a calm pastel-lavender interface across **Mobile, Tablet, PC Web, and Android APK** with full **English & বাংলা (`EN | বাংলা`)** support:
+Jotno bridges the gap between unexpressed postpartum struggles and accessible daily care through a calm pastel-lavender interface (**Light Mode & Midnight Lavender Dark Mode**) across **Mobile, Tablet, PC Web, and Android APK** with full **English & বাংলা (`EN | বাংলা`)** support:
 
 | Feature | Description |
 | :--- | :--- |
-| **Role-Based Onboarding & Auth** | Separate flows for **Mother Mode**, **Father Mode**, **Doctor Portal**, and **Admin Governance**, backed by **Supabase** persistent sessions & Row Level Security. |
+| **Role-Based Onboarding, Profiles & Photos** | Separate flows for **Mother Mode**, **Father Mode**, **Doctor Portal**, and **Admin Governance**, with real **Profile Photo Upload** (auto-compressed), **Light/Dark Mode**, and **Supabase PostgreSQL** persistent storage. |
 | **Mother Mode Dashboard** | Low-friction pastel lavender home with daily Mood Check-ins, weekly emotional rhythm, one-way partner kindness notes, and quick care shortcuts. |
-| **Gentle Self-Care (*Relax & Breathe*)** | Interactive **Guided Breathing Timer** (4-4-6 & Box Breathing), **2,000 ml Hydration Tracker**, **8-Hour Sleep Tracker & 7-day chart**, **Do Something You Love** (Journaling, Sketch Pad, Reading, Knitting), and **Gentle Newborn Care Log**. |
-| **Jotno AI Companion** | Empathetic 24/7 bilingual AI companion with quick-reply chips, role-aware suggestions, strict non-diagnostic guardrails, and automatic Bangladesh crisis escalation (`999` & Kaan Pete Roi). |
+| **Gentle Self-Care (*Relax & Breathe*)** | Interactive **Guided Breathing Timer** (4-4-6 & Box Breathing), **2,000 ml Hydration Tracker**, **8-Hour Sleep Tracker & 7-day chart**, **Do Something You Love** (Private Journal, Calm Sketch Pad, Reading, Knitting), and **Gentle Newborn Care Log**. |
+| **Jotno AI Companion** | Live empathetic 24/7 bilingual AI companion (**Google Gemini `gemini-3.5-flash-lite`**) with quick-reply chips, role-aware suggestions, strict non-diagnostic guardrails, and automatic Bangladesh crisis escalation (`999` & Kaan Pete Roi). |
+| **Curated PPD Videos (EN & বাংলা)** | Dedicated **Videos** tab in both Mother Mode and Father Mode featuring verified clinician videos (Mayo Clinic, Cleveland Clinic, LifeSpring, Prothom Alo, Jamuna TV, Channel 24, and Jotno Official) with watched-progress tracking. |
+| **Mini-Games & Husband–Wife Multiplayer** | 3 calming solo games (**Lavender Memory Match**, **Lotus Bubble Pop**, **Cozy 2048 Bloom**) plus 3 live **Husband & Wife Multiplayer** games (**Couple Tic-Tac-Toe**, **Couple Quiz Sync**, **Co-op Love Story Builder**) supporting both live 2-phone sync and same-device Pass & Play. |
 | **EPDS Self-Check Screening** | 10-question postpartum well-being reflection flow with supportive non-judgmental guidance, clinical safety check, and persistent Supabase storage. |
+| **Motherhood Circle & Dad Community** | Role-isolated peer communities with anonymous posting, profile avatars, likes, Enter-to-submit comments, owner delete, and safety reporting. |
 | **Father Mode & Father Academy** | Consent-gated partner mood updates (*support, never surveillance*), Guidelines for Father, **Night-Shift & Protected Rest Planner**, **Supportive Conversation Scripts**, One-Way Kindness Notes, daily checklist, Articles Library, 4-lesson PPD Micro Course + Quiz, and Animation Storyboards. |
-| **Doctor Portal & Admin Desk** | BMDC credential registration & verification lock, isolated mother-authorized patient folders, printable clinical documents, payment-gated appointment notifications, community safety moderation, and CSV compliance audit logs. |
+| **Doctor Portal, Admin Desk & In-App Updates** | BMDC credential registration & verification lock, isolated mother-authorized patient folders, printable clinical documents, payment-gated appointment notifications, community safety moderation, CSV audit logs, and **In-App APK Update Checker (`v1.2.0`)**. |
 
 ---
 
@@ -65,9 +68,9 @@ Jotno bridges the gap between unexpressed postpartum struggles and accessible da
 - **Frontend:** React 18, TypeScript, Vite, Tailwind CSS, Lucide Icons, Capacitor (Android APK)
 - **Backend & Serverless API:** Node.js, Express, TypeScript, Vercel Serverless Functions (`api/index.js`)
 - **Database, Auth & Persistent Sync:** **Supabase** (PostgreSQL, Auth, Row Level Security via `supabase/schema.sql`) + `localStorage` offline retry queue for zero-data-loss syncing + SQLite local dev engine
-- **AI Companion:** Multi-provider free AI router (Local Ollama `gemma4:12b`, Google Gemini Free Tier, Groq Free Tier, OpenRouter Free, plus safe bilingual fallback)
-- **Hosting & CI/CD:** **Vercel** (Production Web & Serverless API) + GitHub Actions Android APK workflow
-- **Design System:** Soft lavender/purple palette (`#431A60`, `#7A4C9E`, `#F4EAFF`), watercolor botanical accents, Playfair Display & Noto Serif/Sans Bengali typography, custom lotus iconography
+- **AI Companion:** Multi-provider free AI router (Live **Google Gemini `gemini-3.5-flash-lite`**, Local Ollama `gemma4:12b`, Groq Free Tier, OpenRouter Free, plus safe bilingual fallback)
+- **Hosting & CI/CD:** **Vercel** (Production Web & Serverless API) + GitHub Actions automated Android APK build & GitHub Releases (`v1.2.0`)
+- **Design System:** Soft pastel lavender Light Mode & Midnight Lavender Dark Mode (`#431A60`, `#7A4C9E`, `#F4EAFF`, `#0E061C`), native Android `StatusBar` sync, Playfair Display & Noto Serif/Sans Bengali typography, custom lotus iconography
 
 ---
 
@@ -111,7 +114,7 @@ Create a real account directly from the app as a **Mother**, **Father**, or **Do
 
 - [x] **Phase 1:** Problem research, visual design system, interactive Figma prototype (Mother Mode, Father Mode, Self-Care, EPDS flow, and Jotno AI Chat), and awareness demonstration video.
 - [x] **Phase 2:** Full-stack responsive Web App (Mobile, Tablet, PC) + Capacitor Android project, live free AI companion, Supabase Auth/PostgreSQL RLS persistent sync, Doctor Portal, Admin Governance Desk, and Vercel production deployment.
-- [x] **Phase 3:** Full **বাংলা & English** bilingual support, Personal Safety Plan, Newborn Care Log, Protected Rest Planner, Supportive Father Scripts, and verified emergency helpline escalation (`999`, Kaan Pete Roi).
+- [x] **Phase 3:** Full **বাংলা & English** bilingual support, Light & Dark Mode, curated PPD Videos tab, Solo Mini-Games & live Husband–Wife Multiplayer, Profile Photo Upload, In-App Android APK Update Checker (`v1.2.0`), Personal Safety Plan, Newborn Care Log, Protected Rest Planner, Supportive Father Scripts, and verified emergency helpline escalation (`999`, Kaan Pete Roi).
 
 ---
 
