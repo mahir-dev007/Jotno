@@ -41,6 +41,7 @@ const JOTNO_TABLES = new Set([
   'rest_shifts',
   'doctor_availability',
   'moderation_reports',
+  'couple_games',
 ]);
 
 if (IS_POSTGRES) {
@@ -513,6 +514,19 @@ export function initDatabase(): void {
       resolution_note TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       resolved_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS couple_games (
+      id TEXT PRIMARY KEY,
+      link_id TEXT NOT NULL REFERENCES partner_links(id) ON DELETE CASCADE,
+      game_type TEXT NOT NULL CHECK (game_type IN ('tictactoe', 'trivia', 'story')),
+      state_json TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'finished')),
+      turn_role TEXT NOT NULL DEFAULT 'mother' CHECK (turn_role IN ('mother', 'father')),
+      mother_score INTEGER NOT NULL DEFAULT 0,
+      father_score INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(link_id, game_type)
     );
   `);
 

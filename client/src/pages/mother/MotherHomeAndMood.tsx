@@ -4,6 +4,7 @@ import {
   Bot,
   CalendarDays,
   ChevronRight,
+  Gamepad2,
   Heart,
   Smile,
   Sparkles,
@@ -222,6 +223,26 @@ export const MotherHomePage: React.FC = () => {
                 </p>
               </button>
             </div>
+
+            {/* Mini Games & Couple Multiplayer Quick Card */}
+            <button
+              type="button"
+              onClick={() => navigate('/mother/games')}
+              className="w-full mj-card rounded-3xl p-4 flex items-center gap-3.5 text-left hover:shadow-mj-lg hover:-translate-y-0.5 transition"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-[#EDE2FA] text-[#5E2B97] flex items-center justify-center shrink-0">
+                <Gamepad2 className="w-6 h-6" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="font-bold text-sm text-[#240E47]">
+                  {t(lang, 'Mini Games & Couple Play 💜', 'মিনি গেমস ও স্বামী-স্ত্রী খেলা 💜')}
+                </p>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  {t(lang, 'Memory Match, Bubble Pop, 2048 & live Husband–Wife multiplayer!', 'মেমোরি ম্যাচ, বাবল পপ, ২০৪৮ এবং একসাথে খেলার গেমস!')}
+                </p>
+              </div>
+              <ChevronRight className="w-5 h-5 text-[#5E2B97] shrink-0" />
+            </button>
           </div>
 
           {/* Right Companion Column on Desktop / Footer Artwork on Mobile */}

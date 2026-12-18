@@ -11,6 +11,7 @@ import doctorRoutes from './routes/doctor.js';
 import adminRoutes from './routes/admin.js';
 import communityRoutes from './routes/community.js';
 import chatRoutes from './routes/chat.js';
+import gamesRoutes from './routes/games.js';
 import { getAIStatus } from './services/ai.js';
 
 initDatabase();
@@ -44,6 +45,7 @@ app.use('/api/doctor', doctorRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/community', communityRoutes);
 app.use('/api/chat', chatRoutes);
+app.use('/api/games', gamesRoutes);
 
 // Serve built client SPA in production if available
 const clientDist = path.resolve(process.cwd(), '../client/dist');

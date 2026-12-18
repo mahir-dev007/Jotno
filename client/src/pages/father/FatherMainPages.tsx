@@ -8,6 +8,7 @@ import {
   Check,
   ChevronRight,
   ClipboardPlus,
+  Gamepad2,
   Heart,
   Link2,
   LogOut,
@@ -228,6 +229,26 @@ export const FatherDashboardPage: React.FC = () => {
             </div>
           </button>
         </div>
+
+        {/* Mini Games & Husband-Wife Multiplayer Card */}
+        <button
+          type="button"
+          onClick={() => navigate('/father/games')}
+          className="w-full mj-card rounded-3xl p-4 flex items-center gap-3.5 text-left hover:shadow-mj-lg hover:-translate-y-0.5 transition"
+        >
+          <div className="w-12 h-12 rounded-2xl bg-[#EDE2FA] text-[#5E2B97] flex items-center justify-center shrink-0">
+            <Gamepad2 className="w-6 h-6" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="font-bold text-sm text-[#240E47]">
+              {t(lang, 'Mini Games & Play With Wife 💙💜', 'মিনি গেমস ও একসাথে খেলুন 💙💜')}
+            </p>
+            <p className="text-xs text-gray-500 mt-0.5">
+              {t(lang, 'Live Couple Tic-Tac-Toe, Couple Quiz, Story Builder & solo relax games.', 'লাইভ টিক-ট্যাক-টো, দম্পতি কুইজ, গল্প তৈরি এবং সোলো গেমস।')}
+            </p>
+          </div>
+          <ChevronRight className="w-5 h-5 text-[#5E2B97] shrink-0" />
+        </button>
 
           </div>
 
