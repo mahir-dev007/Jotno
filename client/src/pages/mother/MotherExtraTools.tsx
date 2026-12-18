@@ -12,7 +12,7 @@ import {
   Trash2,
   Wind,
 } from 'lucide-react';
-import { apiFetch } from '../../lib/api';
+import { apiFetch, ApiError } from '../../lib/api';
 import { useApp } from '../../context/AppContext';
 import { t } from '../../i18n/translations';
 import { MobileShell } from '../../components/MobileShell';
@@ -76,18 +76,18 @@ export const BreathingTimerPage: React.FC = () => {
   const toggleRun = () => {
     if (running) {
       setRunning(false);
-      if (cycles >= 1) {
-        apiFetch<{ totalSessions: number }>('/api/mother/breathing', {
-          method: 'POST',
-          body: JSON.stringify({ pattern: pattern.name, cyclesCompleted: cycles }),
+      apiFetch<{ totalSessions: number }>('/api/mother/breathing', {
+        method: 'POST',
+        body: JSON.stringify({ pattern: pattern.name, cyclesCompleted: Math.max(1, cycles) }),
+      })
+        .then((d) => {
+          setTotalSessions(d.totalSessions);
+          setSavedMsg(t(lang, 'Wonderful pause! Session logged ♥', 'চমৎকার বিরতি! সেশন সংরক্ষিত হয়েছে ♥'));
+          setTimeout(() => setSavedMsg(''), 3000);
         })
-          .then((d) => {
-            setTotalSessions(d.totalSessions);
-            setSavedMsg(t(lang, 'Wonderful pause! Session logged.', 'চমৎকার বিরতি! সেশন সংরক্ষিত হয়েছে।'));
-            setTimeout(() => setSavedMsg(''), 3000);
-          })
-          .catch(() => {});
-      }
+        .catch(() => {
+          setSavedMsg(t(lang, 'Could not save session. Please try again.', 'সেশন সংরক্ষণ করা যায়নি।'));
+        });
     } else {
       setPhaseIdx(0);
       setCountdown(pattern.phases[0].secs);
@@ -197,6 +197,7 @@ export const BabyCareLogPage: React.FC = () => {
   const [logType, setLogType] = useState<BabyLog['log_type']>('breastfeed');
   const [durationMins, setDurationMins] = useState('15');
   const [note, setNote] = useState('');
+  const [babyFeedback, setBabyFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const load = () => {
     apiFetch<{ logs: BabyLog[] }>('/api/mother/baby-logs')
@@ -210,21 +211,32 @@ export const BabyCareLogPage: React.FC = () => {
 
   const addLog = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiFetch('/api/mother/baby-logs', {
-      method: 'POST',
-      body: JSON.stringify({
-        logType,
-        durationMins: logType === 'diaper' ? null : Number(durationMins) || null,
-        note,
-      }),
-    });
-    setNote('');
-    load();
+    setBabyFeedback(null);
+    try {
+      await apiFetch('/api/mother/baby-logs', {
+        method: 'POST',
+        body: JSON.stringify({
+          logType,
+          durationMins: logType === 'diaper' ? null : Number(durationMins) || null,
+          note,
+        }),
+      });
+      setNote('');
+      load();
+      setBabyFeedback({ type: 'ok', text: t(lang, 'Care moment logged ♥', 'তথ্য সংরক্ষিত হয়েছে ♥') });
+      setTimeout(() => setBabyFeedback(null), 2500);
+    } catch (err) {
+      setBabyFeedback({ type: 'err', text: err instanceof ApiError ? err.message : 'Could not save log.' });
+    }
   };
 
   const remove = async (id: string) => {
-    await apiFetch(`/api/mother/baby-logs/${id}`, { method: 'DELETE' });
-    load();
+    try {
+      await apiFetch(`/api/mother/baby-logs/${id}`, { method: 'DELETE' });
+      load();
+    } catch {
+      // ignore
+    }
   };
 
   return (
@@ -297,6 +309,11 @@ export const BabyCareLogPage: React.FC = () => {
             <button type="submit" className="w-full mj-btn-primary py-3 rounded-2xl text-xs font-bold">
               Log Care Moment
             </button>
+            {babyFeedback && (
+              <p className={`text-xs font-semibold text-center ${babyFeedback.type === 'ok' ? 'text-emerald-700' : 'text-rose-600'}`}>
+                {babyFeedback.text}
+              </p>
+            )}
           </form>
 
           <div className="lg:col-span-7 space-y-2.5">
@@ -367,16 +384,20 @@ export const SafetyPlanPage: React.FC = () => {
   }, []);
 
   const savePlan = async (nextContacts = contacts, nextSteps = steps, nextSigns = warningSigns) => {
-    await apiFetch('/api/mother/safety-plan', {
-      method: 'PUT',
-      body: JSON.stringify({
-        trustedContacts: nextContacts,
-        calmingSteps: nextSteps,
-        warningSigns: nextSigns,
-      }),
-    });
-    setSaved(t(lang, 'Safety plan saved privately ♥', 'নিরাপত্তা পরিকল্পনা গোপনে সংরক্ষিত হয়েছে ♥'));
-    setTimeout(() => setSaved(''), 2500);
+    try {
+      await apiFetch('/api/mother/safety-plan', {
+        method: 'PUT',
+        body: JSON.stringify({
+          trustedContacts: nextContacts,
+          calmingSteps: nextSteps,
+          warningSigns: nextSigns,
+        }),
+      });
+      setSaved(t(lang, 'Safety plan saved privately ♥', 'নিরাপত্তা পরিকল্পনা গোপনে সংরক্ষিত হয়েছে ♥'));
+      setTimeout(() => setSaved(''), 2500);
+    } catch (err) {
+      setSaved(err instanceof ApiError ? err.message : 'Could not save safety plan.');
+    }
   };
 
   return (

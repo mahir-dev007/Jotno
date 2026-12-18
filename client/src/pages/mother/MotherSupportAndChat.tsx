@@ -836,81 +836,168 @@ export const EmotionalCompanionPage: React.FC<{ roleMode: 'mother' | 'father' }>
   );
 };
 
+interface CommunityComment {
+  id: string;
+  displayName: string;
+  isAnonymous?: boolean;
+  isMine?: boolean;
+  avatarUrl?: string | null;
+  content: string;
+  createdAt: string;
+}
+
 interface CommunityPost {
   id: string;
   displayName: string;
   isAnonymous: boolean;
+  isMine?: boolean;
+  avatarUrl?: string | null;
   category: string;
   badge?: string | null;
   content: string;
   likesCount: number;
   likedByMe: boolean;
   commentsCount: number;
-  comments: Array<{ id: string; displayName: string; content: string; createdAt: string }>;
+  comments: CommunityComment[];
   createdAt: string;
 }
 
 export const CommunityCirclePage: React.FC<{ circle: 'mother' | 'father' }> = ({ circle }) => {
   const { lang } = useApp();
   const [posts, setPosts] = useState<CommunityPost[]>([]);
+  const [loadingPosts, setLoadingPosts] = useState(true);
   const [tab, setTab] = useState<'all' | 'recovery' | 'questions'>('all');
   const [content, setContent] = useState('');
   const [isAnonymous, setIsAnonymous] = useState(circle === 'mother');
   const [category, setCategory] = useState<'recovery' | 'questions'>('recovery');
+  const [posting, setPosting] = useState(false);
   const [openComments, setOpenComments] = useState<string | null>(null);
-  const [commentText, setCommentText] = useState('');
+  const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
+  const [commentingId, setCommentingId] = useState<string | null>(null);
   const [reportingPostId, setReportingPostId] = useState<string | null>(null);
-  const [reportToast, setReportToast] = useState('');
+  const [toast, setToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  const submitReport = async (postId: string, reason: string) => {
-    const res = await apiFetch<{ message: string }>(`/api/community/posts/${postId}/report`, {
-      method: 'POST',
-      body: JSON.stringify({ reason }),
-    });
-    setReportingPostId(null);
-    setReportToast(res.message);
-    setTimeout(() => setReportToast(''), 3500);
+  const showToast = (type: 'ok' | 'err', text: string) => {
+    setToast({ type, text });
+    setTimeout(() => setToast(null), 3200);
   };
 
-  const loadPosts = () => {
-    apiFetch<{ posts: CommunityPost[] }>(`/api/community/${circle}`)
-      .then((d) => setPosts(d.posts || []))
-      .catch(() => {});
+  const loadPosts = async () => {
+    try {
+      const d = await apiFetch<{ posts: CommunityPost[] }>(`/api/community/${circle}`);
+      setPosts(d.posts || []);
+    } catch (err) {
+      showToast('err', err instanceof ApiError ? err.message : 'Could not load community posts.');
+    } finally {
+      setLoadingPosts(false);
+    }
   };
 
   useEffect(() => {
+    setLoadingPosts(true);
     loadPosts();
   }, [circle]);
 
   const submitPost = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!content.trim()) return;
-    await apiFetch(`/api/community/${circle}`, {
-      method: 'POST',
-      body: JSON.stringify({
-        content,
-        isAnonymous,
-        category,
-        badge: category === 'recovery' ? 'Recovery milestone' : null,
-      }),
-    });
-    setContent('');
-    loadPosts();
+    if (!content.trim() || posting) return;
+    setPosting(true);
+    try {
+      await apiFetch(`/api/community/${circle}`, {
+        method: 'POST',
+        body: JSON.stringify({
+          content: content.trim(),
+          isAnonymous,
+          category,
+          badge:
+            category === 'recovery'
+              ? circle === 'mother'
+                ? 'Recovery milestone'
+                : 'Support win'
+              : null,
+        }),
+      });
+      setContent('');
+      setTab('all');
+      await loadPosts();
+      showToast('ok', t(lang, 'Your post has been shared with the circle 💜', 'আপনার পোস্ট কমিউনিটিতে শেয়ার করা হয়েছে 💜'));
+    } catch (err) {
+      showToast('err', err instanceof ApiError ? err.message : 'Could not publish post.');
+    } finally {
+      setPosting(false);
+    }
+  };
+
+  const deletePost = async (postId: string) => {
+    try {
+      await apiFetch(`/api/community/posts/${postId}`, { method: 'DELETE' });
+      setPosts((prev) => prev.filter((p) => p.id !== postId));
+      showToast('ok', t(lang, 'Post deleted.', 'পোস্ট মুছে ফেলা হয়েছে।'));
+    } catch (err) {
+      showToast('err', err instanceof ApiError ? err.message : 'Could not delete post.');
+    }
   };
 
   const toggleLike = async (postId: string) => {
-    await apiFetch(`/api/community/posts/${postId}/like`, { method: 'POST' });
-    loadPosts();
+    // Optimistic update
+    setPosts((prev) =>
+      prev.map((p) =>
+        p.id === postId
+          ? {
+              ...p,
+              likedByMe: !p.likedByMe,
+              likesCount: Math.max(0, p.likesCount + (p.likedByMe ? -1 : 1)),
+            }
+          : p
+      )
+    );
+    try {
+      await apiFetch(`/api/community/posts/${postId}/like`, { method: 'POST' });
+    } catch (err) {
+      await loadPosts();
+      showToast('err', err instanceof ApiError ? err.message : 'Could not update like.');
+    }
   };
 
-  const submitComment = async (postId: string) => {
-    if (!commentText.trim()) return;
-    await apiFetch(`/api/community/posts/${postId}/comments`, {
-      method: 'POST',
-      body: JSON.stringify({ content: commentText, isAnonymous }),
-    });
-    setCommentText('');
-    loadPosts();
+  const submitComment = async (e: React.FormEvent, postId: string) => {
+    e.preventDefault();
+    const text = (commentDrafts[postId] || '').trim();
+    if (!text || commentingId === postId) return;
+    setCommentingId(postId);
+    try {
+      await apiFetch(`/api/community/posts/${postId}/comments`, {
+        method: 'POST',
+        body: JSON.stringify({ content: text, isAnonymous }),
+      });
+      setCommentDrafts((prev) => ({ ...prev, [postId]: '' }));
+      await loadPosts();
+    } catch (err) {
+      showToast('err', err instanceof ApiError ? err.message : 'Could not post comment.');
+    } finally {
+      setCommentingId(null);
+    }
+  };
+
+  const deleteComment = async (commentId: string) => {
+    try {
+      await apiFetch(`/api/community/comments/${commentId}`, { method: 'DELETE' });
+      await loadPosts();
+    } catch (err) {
+      showToast('err', err instanceof ApiError ? err.message : 'Could not delete comment.');
+    }
+  };
+
+  const submitReport = async (postId: string, reason: string) => {
+    try {
+      const res = await apiFetch<{ message: string }>(`/api/community/posts/${postId}/report`, {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      });
+      setReportingPostId(null);
+      showToast('ok', res.message);
+    } catch (err) {
+      showToast('err', err instanceof ApiError ? err.message : 'Could not submit report.');
+    }
   };
 
   const visible =
@@ -947,7 +1034,7 @@ export const CommunityCirclePage: React.FC<{ circle: 'mother' | 'father' }> = ({
         {/* Composer */}
         <form onSubmit={submitPost} className="mj-card rounded-3xl p-4 space-y-3">
           <textarea
-            rows={2}
+            rows={3}
             value={content}
             onChange={(e) => setContent(e.target.value)}
             placeholder={
@@ -973,154 +1060,227 @@ export const CommunityCirclePage: React.FC<{ circle: 'mother' | 'father' }> = ({
               onChange={(e) => setCategory(e.target.value as 'recovery' | 'questions')}
               className="text-xs bg-purple-50 border border-purple-200 rounded-xl px-2 py-1 text-[#3E1C71]"
             >
-              <option value="recovery">Recovery</option>
+              <option value="recovery">{circle === 'mother' ? 'Recovery' : 'Support Win'}</option>
               <option value="questions">Question</option>
             </select>
           </div>
           <button
             type="submit"
-            disabled={!content.trim()}
-            className="w-full mj-btn-primary py-2.5 rounded-2xl text-xs font-bold"
+            disabled={!content.trim() || posting}
+            className="w-full mj-btn-primary py-2.5 rounded-2xl text-xs font-bold disabled:opacity-50"
           >
-            {t(lang, 'Post to the community', 'কমিউনিটিতে পোস্ট করুন')}
+            {posting
+              ? t(lang, 'Posting...', 'পোস্ট হচ্ছে...')
+              : t(lang, 'Post to the community', 'কমিউনিটিতে পোস্ট করুন')}
           </button>
         </form>
 
-        {/* Tabs */}
-        {circle === 'mother' && (
-          <div className="grid grid-cols-3 bg-purple-100/70 p-1 rounded-2xl text-xs font-semibold">
-            {(
-              [
-                ['all', t(lang, 'For you', 'আপনার জন্য')],
-                ['recovery', t(lang, 'Recovery', 'সুস্থতা')],
-                ['questions', t(lang, 'Questions', 'প্রশ্নাবলি')],
-              ] as const
-            ).map(([k, label]) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => setTab(k)}
-                className={`py-2 rounded-xl transition ${
-                  tab === k ? 'bg-white text-[#3E1C71] shadow-sm' : 'text-gray-500'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
+        {/* Category Filter Tabs (both Mother & Father circles) */}
+        <div className="grid grid-cols-3 bg-purple-100/70 p-1 rounded-2xl text-xs font-semibold">
+          {(
+            [
+              ['all', t(lang, 'All Posts', 'সব পোস্ট')],
+              ['recovery', circle === 'mother' ? t(lang, 'Recovery', 'সুস্থতা') : t(lang, 'Support Wins', 'অভিজ্ঞতা')],
+              ['questions', t(lang, 'Questions', 'প্রশ্নাবলি')],
+            ] as const
+          ).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setTab(k)}
+              className={`py-2 rounded-xl transition ${
+                tab === k ? 'bg-white text-[#3E1C71] shadow-sm' : 'text-gray-500'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
 
           </div>
 
         {/* Posts */}
         <div className="lg:col-span-7 space-y-3">
-          {reportToast && (
-            <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800">
-              {reportToast}
+          {toast && (
+            <div
+              className={`p-3 rounded-2xl text-xs font-semibold ${
+                toast.type === 'ok'
+                  ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+                  : 'bg-rose-50 border border-rose-200 text-rose-700'
+              }`}
+            >
+              {toast.text}
             </div>
           )}
           <div className="p-3 rounded-2xl bg-purple-100/70 text-[11px] text-gray-600 flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-[#5E2B97] shrink-0" />
             <span>Peer support only — please never share medication dosages or diagnoses. Flag unsafe posts anytime.</span>
           </div>
-          {visible.map((p) => (
-            <div key={p.id} className="mj-card rounded-3xl p-4 space-y-3">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-purple-100 text-[#5E2B97] font-bold text-sm flex items-center justify-center">
-                  {p.displayName[0]}
-                </div>
-                <div>
-                  <p className="text-sm font-bold text-[#240E47]">{p.displayName}</p>
-                  <p className="text-[11px] text-gray-400">
-                    {p.isAnonymous ? 'Anonymous' : 'Community Member'}
-                  </p>
-                </div>
-              </div>
-              <p className="text-sm text-gray-700 leading-relaxed">{p.content}</p>
-              {p.badge && (
-                <span className="inline-block px-3 py-1 rounded-full bg-amber-50 border border-amber-200/80 text-amber-800 text-[11px] font-semibold">
-                  ✦ {p.badge}
-                </span>
-              )}
-              <div className="pt-2 border-t border-purple-100 flex items-center gap-5 text-xs text-gray-500">
-                <button
-                  type="button"
-                  onClick={() => toggleLike(p.id)}
-                  className={`flex items-center gap-1.5 font-semibold ${
-                    p.likedByMe ? 'text-rose-500' : 'hover:text-[#5E2B97]'
-                  }`}
-                >
-                  <Heart className={`w-4 h-4 ${p.likedByMe ? 'fill-rose-500' : ''}`} />
-                  {p.likesCount}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setOpenComments(openComments === p.id ? null : p.id)}
-                  className="flex items-center gap-1.5 hover:text-[#5E2B97]"
-                >
-                  <MessageCircle className="w-4 h-4" />
-                  {p.commentsCount}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setReportingPostId(reportingPostId === p.id ? null : p.id)}
-                  className="ml-auto flex items-center gap-1 text-[11px] text-gray-400 hover:text-rose-600"
-                >
-                  <Flag className="w-3.5 h-3.5" /> Report
-                </button>
-              </div>
 
-              {reportingPostId === p.id && (
-                <div className="p-3 rounded-2xl bg-rose-50/80 border border-rose-200 space-y-2 text-xs">
-                  <p className="font-bold text-rose-800">Report this post for moderator review:</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {[
-                      'Unsolicited medical / medication advice',
-                      'Harassment or judgmental language',
-                      'Urgent safety / self-harm concern',
-                      'Spam or off-topic',
-                    ].map((reason) => (
-                      <button
-                        key={reason}
-                        type="button"
-                        onClick={() => submitReport(p.id, reason)}
-                        className="px-2.5 py-1 rounded-full bg-white border border-rose-200 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
-                      >
-                        {reason}
-                      </button>
-                    ))}
+          {loadingPosts ? (
+            <div className="mj-card rounded-3xl p-8 text-center text-xs text-gray-500">
+              {t(lang, 'Loading circle...', 'কমিউনিটি লোড হচ্ছে...')}
+            </div>
+          ) : visible.length === 0 ? (
+            <div className="mj-card rounded-3xl p-8 text-center space-y-2">
+              <p className="font-display text-lg font-bold text-[#240E47]">
+                {circle === 'mother'
+                  ? t(lang, 'A quiet, welcoming circle 💜', 'একটি শান্ত, নিরাপদ কমিউনিটি 💜')
+                  : t(lang, 'Start the conversation 💜', 'আলোচনা শুরু করুন 💜')}
+              </p>
+              <p className="text-xs text-gray-500 max-w-sm mx-auto">
+                {circle === 'mother'
+                  ? t(
+                      lang,
+                      'Be the first to share a gentle reflection, a small win, or a question—anonymously if you prefer.',
+                      'প্রথম হিসেবে আপনার মনের কথা, ছোট কোনো সাফল্য বা প্রশ্ন শেয়ার করুন—চাইলে পরিচয় গোপন রেখেই।'
+                    )
+                  : t(
+                      lang,
+                      'Be the first dad to share a practical tip, experience, or question to support other fathers.',
+                      'অন্য বাবাদের সাহায্য করতে প্রথম হিসেবে আপনার অভিজ্ঞতা বা প্রশ্ন শেয়ার করুন।'
+                    )}
+              </p>
+            </div>
+          ) : (
+            visible.map((p) => (
+              <div key={p.id} className="mj-card rounded-3xl p-4 space-y-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl overflow-hidden bg-purple-100 text-[#5E2B97] font-bold text-sm flex items-center justify-center shrink-0">
+                    {p.avatarUrl && !p.isAnonymous ? (
+                      <img src={p.avatarUrl} alt={p.displayName} className="w-full h-full object-cover" />
+                    ) : (
+                      p.displayName[0]
+                    )}
                   </div>
-                </div>
-              )}
-
-              {openComments === p.id && (
-                <div className="pt-2 space-y-2 border-t border-purple-100">
-                  {p.comments.map((c) => (
-                    <div key={c.id} className="p-2.5 rounded-2xl bg-purple-50/70 text-xs">
-                      <p className="font-bold text-[#3E1C71]">{c.displayName}</p>
-                      <p className="text-gray-700 mt-0.5">{c.content}</p>
-                    </div>
-                  ))}
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={commentText}
-                      onChange={(e) => setCommentText(e.target.value)}
-                      placeholder={t(lang, 'Write a kind reply...', 'সহানুভূতিশীল মন্তব্য লিখুন...')}
-                      className="flex-1 px-3 py-2 rounded-xl border border-purple-200 text-xs bg-white"
-                    />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-bold text-[#240E47] truncate">{p.displayName}</p>
+                    <p className="text-[11px] text-gray-400">
+                      {p.isAnonymous ? t(lang, 'Anonymous', 'পরিচয় গোপন') : t(lang, 'Community Member', 'সদস্য')}
+                      {p.createdAt ? ` · ${String(p.createdAt).slice(0, 10)}` : ''}
+                    </p>
+                  </div>
+                  {p.isMine && (
                     <button
                       type="button"
-                      onClick={() => submitComment(p.id)}
-                      className="px-3 py-2 rounded-xl bg-[#5E2B97] text-white"
+                      onClick={() => deletePost(p.id)}
+                      className="p-1.5 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                      title={t(lang, 'Delete my post', 'আমার পোস্ট মুছুন')}
                     >
-                      <Send className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
-                  </div>
+                  )}
                 </div>
-              )}
-            </div>
-          ))}
+                <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">{p.content}</p>
+                {p.badge && (
+                  <span className="inline-block px-3 py-1 rounded-full bg-amber-50 border border-amber-200/80 text-amber-800 text-[11px] font-semibold">
+                    ✦ {p.badge}
+                  </span>
+                )}
+                <div className="pt-2 border-t border-purple-100 flex items-center gap-5 text-xs text-gray-500">
+                  <button
+                    type="button"
+                    onClick={() => toggleLike(p.id)}
+                    className={`flex items-center gap-1.5 font-semibold ${
+                      p.likedByMe ? 'text-rose-500' : 'hover:text-[#5E2B97]'
+                    }`}
+                  >
+                    <Heart className={`w-4 h-4 ${p.likedByMe ? 'fill-rose-500' : ''}`} />
+                    {p.likesCount}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOpenComments(openComments === p.id ? null : p.id)}
+                    className={`flex items-center gap-1.5 font-semibold ${
+                      openComments === p.id ? 'text-[#5E2B97]' : 'hover:text-[#5E2B97]'
+                    }`}
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    {p.commentsCount} {t(lang, 'Comments', 'মন্তব্য')}
+                  </button>
+                  {!p.isMine && (
+                    <button
+                      type="button"
+                      onClick={() => setReportingPostId(reportingPostId === p.id ? null : p.id)}
+                      className="ml-auto flex items-center gap-1 text-[11px] text-gray-400 hover:text-rose-600"
+                    >
+                      <Flag className="w-3.5 h-3.5" /> Report
+                    </button>
+                  )}
+                </div>
+
+                {reportingPostId === p.id && (
+                  <div className="p-3 rounded-2xl bg-rose-50/80 border border-rose-200 space-y-2 text-xs">
+                    <p className="font-bold text-rose-800">Report this post for moderator review:</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        'Unsolicited medical / medication advice',
+                        'Harassment or judgmental language',
+                        'Urgent safety / self-harm concern',
+                        'Spam or off-topic',
+                      ].map((reason) => (
+                        <button
+                          key={reason}
+                          type="button"
+                          onClick={() => submitReport(p.id, reason)}
+                          className="px-2.5 py-1 rounded-full bg-white border border-rose-200 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
+                        >
+                          {reason}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {openComments === p.id && (
+                  <div className="pt-2 space-y-2 border-t border-purple-100">
+                    {p.comments.length === 0 ? (
+                      <p className="text-[11px] text-gray-400 px-1">
+                        {t(lang, 'No replies yet — write the first kind comment below.', 'এখনো কোনো মন্তব্য নেই — প্রথম সহানুভূতিশীল মন্তব্য লিখুন।')}
+                      </p>
+                    ) : (
+                      p.comments.map((c) => (
+                        <div key={c.id} className="p-2.5 rounded-2xl bg-purple-50/70 text-xs flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-bold text-[#3E1C71]">{c.displayName}</p>
+                            <p className="text-gray-700 mt-0.5 whitespace-pre-wrap">{c.content}</p>
+                          </div>
+                          {c.isMine && (
+                            <button
+                              type="button"
+                              onClick={() => deleteComment(c.id)}
+                              className="text-gray-400 hover:text-rose-600 p-0.5 shrink-0"
+                              title="Delete comment"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      ))
+                    )}
+                    <form onSubmit={(e) => submitComment(e, p.id)} className="flex gap-2">
+                      <input
+                        type="text"
+                        value={commentDrafts[p.id] || ''}
+                        onChange={(e) =>
+                          setCommentDrafts((prev) => ({ ...prev, [p.id]: e.target.value }))
+                        }
+                        placeholder={t(lang, 'Write a kind reply...', 'সহানুভূতিশীল মন্তব্য লিখুন...')}
+                        className="flex-1 px-3 py-2 rounded-xl border border-purple-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-purple-300"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!(commentDrafts[p.id] || '').trim() || commentingId === p.id}
+                        className="px-3 py-2 rounded-xl bg-[#5E2B97] text-white disabled:opacity-50"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                      </button>
+                    </form>
+                  </div>
+                )}
+              </div>
+            ))
+          )}
         </div>
         </div>
       </div>

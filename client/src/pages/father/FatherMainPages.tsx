@@ -666,18 +666,28 @@ export const FatherConsultationPage: React.FC = () => {
 
         <div className="mj-card rounded-3xl p-4 space-y-3">
           <p className="text-sm font-bold text-[#240E47]">Verified Psychiatrists on Matri-Jotno</p>
-          {docs.map((doc) => (
-            <div key={doc.id} className="p-3.5 rounded-2xl bg-purple-50/70 border border-purple-100 flex items-center justify-between gap-3">
-              <div>
-                <p className="text-sm font-bold text-[#240E47]">{doc.full_name}</p>
-                <p className="text-[11px] text-gray-500">{doc.qualifications}</p>
-                <p className="text-[11px] font-semibold text-[#5E2B97]">
-                  {doc.consultation_mode} · ৳{doc.fee_bdt}
-                </p>
+          {docs.length === 0 ? (
+            <p className="text-xs text-gray-500">
+              {t(
+                lang,
+                'Verified psychiatrists will appear here once approved by Matri-Jotno clinical verification.',
+                'যাচাইকৃত মনোরোগ বিশেষজ্ঞরা অনুমোদিত হওয়ার পর এখানে দেখা যাবে।'
+              )}
+            </p>
+          ) : (
+            docs.map((doc) => (
+              <div key={doc.id} className="p-3.5 rounded-2xl bg-purple-50/70 border border-purple-100 flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-bold text-[#240E47]">{doc.full_name}</p>
+                  <p className="text-[11px] text-gray-500">{doc.qualifications}</p>
+                  <p className="text-[11px] font-semibold text-[#5E2B97]">
+                    {doc.consultation_mode} · ৳{doc.fee_bdt}
+                  </p>
+                </div>
+                <ArrowRight className="w-4 h-4 text-[#5E2B97] shrink-0" />
               </div>
-              <ArrowRight className="w-4 h-4 text-[#5E2B97] shrink-0" />
-            </div>
-          ))}
+            ))
+          )}
         </div>
       </div>
     </MobileShell>
@@ -686,16 +696,53 @@ export const FatherConsultationPage: React.FC = () => {
 
 export const FatherProfilePage: React.FC = () => {
   const navigate = useNavigate();
-  const { user, lang, logout } = useApp();
+  const { user, lang, logout, refreshMe } = useApp();
   const [linkCode, setLinkCode] = useState('');
   const [linkMsg, setLinkMsg] = useState('');
   const [notifications, setNotifications] = useState<Array<{ id: string; title: string; body: string }>>([]);
+  const [editing, setEditing] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileToast, setProfileToast] = useState('');
+  const [form, setForm] = useState({
+    fullName: user?.full_name || '',
+    phone: user?.phone || '',
+    address: user?.address || '',
+  });
+
+  useEffect(() => {
+    if (user) {
+      setForm({
+        fullName: user.full_name || '',
+        phone: user.phone || '',
+        address: user.address || '',
+      });
+    }
+  }, [user]);
 
   useEffect(() => {
     apiFetch<{ notifications: typeof notifications }>('/api/father/notifications')
       .then((d) => setNotifications(d.notifications || []))
       .catch(() => {});
   }, []);
+
+  const saveProfile = async () => {
+    setSavingProfile(true);
+    setProfileToast('');
+    try {
+      await apiFetch('/api/auth/profile', {
+        method: 'PATCH',
+        body: JSON.stringify(form),
+      });
+      await refreshMe();
+      setEditing(false);
+      setProfileToast(t(lang, 'Profile updated ♥', 'প্রোফাইল আপডেট হয়েছে ♥'));
+      setTimeout(() => setProfileToast(''), 2500);
+    } catch (err) {
+      setProfileToast(err instanceof ApiError ? err.message : 'Could not update profile.');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   const handleLink = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -721,24 +768,63 @@ export const FatherProfilePage: React.FC = () => {
           <ProfileAvatarUploader />
           <h1 className="font-display text-2xl font-bold text-[#240E47] mt-3">{user?.full_name}</h1>
           <p className="text-xs text-gray-500">@{user?.username} · Father Account</p>
+          <button
+            type="button"
+            onClick={() => setEditing((v) => !v)}
+            className="mt-3 px-5 py-2 rounded-full bg-white border border-purple-200 text-xs font-bold text-[#3E1C71] shadow-sm hover:bg-purple-50"
+          >
+            {editing ? t(lang, 'Cancel Edit', 'বাতিল করুন') : t(lang, 'Edit Profile', 'প্রোফাইল সম্পাদনা')}
+          </button>
+          {profileToast && <p className="mt-1.5 text-xs font-semibold text-emerald-700">{profileToast}</p>}
         </div>
 
         <div className="mj-card rounded-3xl p-4 space-y-2 text-xs">
           <div className="flex items-center gap-2 font-bold text-[#240E47] pb-2 border-b border-purple-100">
             <User className="w-4 h-4 text-[#5E2B97]" /> Personal Information
           </div>
-          {[
-            ['Full name', user?.full_name],
-            ['Account type', 'Father'],
-            ['Email', user?.email],
-            ['Phone', user?.phone || 'Not provided'],
-            ['Address', user?.address || 'Not provided'],
-          ].map(([k, v]) => (
-            <div key={String(k)} className="flex justify-between py-1">
-              <span className="text-gray-500">{k}</span>
-              <span className="font-semibold text-[#240E47]">{v}</span>
+          {editing ? (
+            <div className="space-y-2.5 pt-1">
+              <input
+                value={form.fullName}
+                onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+                placeholder="Full Name"
+                className="w-full px-3 py-2 rounded-xl border border-purple-200 bg-white"
+              />
+              <input
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                placeholder="Phone"
+                className="w-full px-3 py-2 rounded-xl border border-purple-200 bg-white"
+              />
+              <input
+                value={form.address}
+                onChange={(e) => setForm({ ...form, address: e.target.value })}
+                placeholder="Address"
+                className="w-full px-3 py-2 rounded-xl border border-purple-200 bg-white"
+              />
+              <button
+                type="button"
+                disabled={savingProfile}
+                onClick={saveProfile}
+                className="w-full mj-btn-primary py-2.5 rounded-xl font-bold disabled:opacity-60"
+              >
+                {savingProfile ? t(lang, 'Saving...', 'সংরক্ষণ হচ্ছে...') : t(lang, 'Save Changes', 'পরিবর্তন সংরক্ষণ করুন')}
+              </button>
             </div>
-          ))}
+          ) : (
+            [
+              ['Full name', user?.full_name],
+              ['Account type', 'Father'],
+              ['Email', user?.email],
+              ['Phone', user?.phone || 'Not provided'],
+              ['Address', user?.address || 'Not provided'],
+            ].map(([k, v]) => (
+              <div key={String(k)} className="flex justify-between py-1">
+                <span className="text-gray-500">{k}</span>
+                <span className="font-semibold text-[#240E47]">{v}</span>
+              </div>
+            ))
+          )}
         </div>
 
           </div>

@@ -28,6 +28,7 @@ export const FatherRestPlannerPage: React.FC = () => {
   const { lang } = useApp();
   const [shifts, setShifts] = useState<RestShift[]>([]);
   const [protectedHours, setProtectedHours] = useState(0);
+  const [shiftFeedback, setShiftFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [form, setForm] = useState({
     title: 'Night Baby Watch (Protected Sleep)',
     startTime: '22:00',
@@ -50,24 +51,39 @@ export const FatherRestPlannerPage: React.FC = () => {
 
   const addShift = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiFetch('/api/father/rest-shifts', {
-      method: 'POST',
-      body: JSON.stringify({ ...form, durationHours: Number(form.durationHours) || 2 }),
-    });
-    load();
+    setShiftFeedback(null);
+    try {
+      await apiFetch('/api/father/rest-shifts', {
+        method: 'POST',
+        body: JSON.stringify({ ...form, durationHours: Number(form.durationHours) || 2 }),
+      });
+      load();
+      setShiftFeedback({ type: 'ok', text: t(lang, 'Rest shift saved 💜', 'বিশ্রাম শিফট সংরক্ষিত হয়েছে 💜') });
+      setTimeout(() => setShiftFeedback(null), 2500);
+    } catch (err) {
+      setShiftFeedback({ type: 'err', text: err instanceof ApiError ? err.message : 'Could not save shift.' });
+    }
   };
 
   const toggleShift = async (s: RestShift) => {
-    await apiFetch(`/api/father/rest-shifts/${s.id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ completed: !s.completed }),
-    });
-    load();
+    try {
+      await apiFetch(`/api/father/rest-shifts/${s.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ completed: !s.completed }),
+      });
+      load();
+    } catch {
+      // ignore
+    }
   };
 
   const removeShift = async (id: string) => {
-    await apiFetch(`/api/father/rest-shifts/${id}`, { method: 'DELETE' });
-    load();
+    try {
+      await apiFetch(`/api/father/rest-shifts/${id}`, { method: 'DELETE' });
+      load();
+    } catch {
+      // ignore
+    }
   };
 
   return (
@@ -140,13 +156,23 @@ export const FatherRestPlannerPage: React.FC = () => {
             <button type="submit" className="w-full mj-btn-primary py-3 rounded-2xl text-xs font-bold">
               Commit to This Shift
             </button>
+            {shiftFeedback && (
+              <p className={`text-xs font-semibold text-center ${shiftFeedback.type === 'ok' ? 'text-emerald-700' : 'text-rose-600'}`}>
+                {shiftFeedback.text}
+              </p>
+            )}
           </form>
 
           <div className="lg:col-span-7 space-y-2.5">
             <p className="text-xs font-bold text-[#3E1C71] uppercase tracking-wider px-1">
               Your Committed Rest Shifts ({shifts.length})
             </p>
-            {shifts.map((s) => (
+            {shifts.length === 0 ? (
+              <div className="mj-card rounded-3xl p-6 text-center text-xs text-gray-500">
+                No rest shifts planned yet. Add your first protected sleep window on the left.
+              </div>
+            ) : (
+              shifts.map((s) => (
               <div key={s.id} className="mj-card rounded-2xl p-4 flex items-center gap-3">
                 <button
                   type="button"
@@ -173,7 +199,8 @@ export const FatherRestPlannerPage: React.FC = () => {
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       </div>
