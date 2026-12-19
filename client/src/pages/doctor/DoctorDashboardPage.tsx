@@ -71,8 +71,15 @@ interface PatientFolder {
   permissions: { allowScreening: boolean; allowMoodHistory: boolean };
   screening?: {
     internal_score: number;
+    phq9Score?: number;
+    severity?: string;
     category: string;
     self_harm_flag: number;
+    selfHarmFlag?: boolean;
+    bipolarFlag?: boolean;
+    unsafeFlag?: boolean;
+    functionalDifficulty?: string | null;
+    sections?: Record<string, unknown>;
     completed_at: string;
   } | null;
   moodHistory: Array<{ id: string; mood: string; log_date: string }>;
@@ -470,18 +477,76 @@ export const DoctorDashboardPage: React.FC = () => {
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                        <div className="p-3.5 rounded-2xl bg-purple-50/80 border border-purple-100 text-xs">
-                          <p className="font-bold text-[#3E1C71]">Authorized Screening Report</p>
+                        <div className="p-3.5 rounded-2xl bg-purple-50/80 border border-purple-100 text-xs sm:col-span-2">
+                          <p className="font-bold text-[#3E1C71]">Authorized PHQ-9 & Maternal Mental Health Screening</p>
                           {selectedFolder.screening ? (
-                            <div className="mt-1 space-y-0.5 text-gray-700">
-                              <p>
-                                Category: <strong className="capitalize">{selectedFolder.screening.category}</strong>
-                              </p>
-                              <p>
-                                Internal Clinical Score: <strong>{selectedFolder.screening.internal_score} / 30</strong>
-                              </p>
-                              {selectedFolder.screening.self_harm_flag === 1 && (
-                                <p className="text-rose-700 font-bold">⚠ Safety escalation flag raised</p>
+                            <div className="mt-1.5 space-y-2 text-gray-700">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="px-2.5 py-1 rounded-full bg-white border border-purple-200 font-bold text-[#240E47]">
+                                  PHQ-9 Score: {selectedFolder.screening.phq9Score ?? selectedFolder.screening.internal_score} / 27
+                                </span>
+                                {selectedFolder.screening.severity && (
+                                  <span className="px-2.5 py-1 rounded-full bg-purple-100 text-[#4A2574] font-bold capitalize">
+                                    Severity: {selectedFolder.screening.severity.replace('_', ' ')}
+                                  </span>
+                                )}
+                                {selectedFolder.screening.functionalDifficulty && (
+                                  <span className="px-2.5 py-1 rounded-full bg-white border border-purple-200 text-gray-700 font-semibold">
+                                    Functional Difficulty: {selectedFolder.screening.functionalDifficulty}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex flex-wrap gap-1.5">
+                                {(selectedFolder.screening.self_harm_flag === 1 || selectedFolder.screening.selfHarmFlag) && (
+                                  <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 border border-rose-200 font-bold">
+                                    ⚠ Q9 Self-Harm / Safety Flag Raised
+                                  </span>
+                                )}
+                                {selectedFolder.screening.bipolarFlag && (
+                                  <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-200 font-bold">
+                                    ⚠ Q15 Elevated/Irritable Mood — Further Assessment Advised
+                                  </span>
+                                )}
+                                {selectedFolder.screening.unsafeFlag && (
+                                  <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 border border-rose-200 font-bold">
+                                    ⚠ Q25 Domestic Violence / Feeling Unsafe Reported
+                                  </span>
+                                )}
+                              </div>
+
+                              {selectedFolder.screening.sections && Object.keys(selectedFolder.screening.sections).length > 0 && (
+                                <details className="mt-1 rounded-xl bg-white/80 border border-purple-100 p-2.5">
+                                  <summary className="cursor-pointer font-bold text-[#5E2B97] text-[11px]">
+                                    View Sections C–G Clinical Intake Responses
+                                  </summary>
+                                  <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-gray-700">
+                                    {Object.entries(selectedFolder.screening.sections)
+                                      .filter(([, v]) => {
+                                        if (v === null || v === undefined || v === '') return false;
+                                        if (Array.isArray(v) && v.length === 0) return false;
+                                        if (typeof v === 'object' && !Array.isArray(v)) {
+                                          return Object.values(v as Record<string, unknown>).some((x) => Boolean(x));
+                                        }
+                                        return true;
+                                      })
+                                      .map(([k, v]) => (
+                                        <div key={k} className="p-2 rounded-lg bg-purple-50/50 border border-purple-100/80">
+                                          <span className="font-bold uppercase text-[#4A2574]">{k}: </span>
+                                          <span>
+                                            {Array.isArray(v)
+                                              ? v.join(', ')
+                                              : typeof v === 'object'
+                                              ? Object.entries(v as Record<string, string>)
+                                                  .filter(([, val]) => Boolean(val))
+                                                  .map(([mk, mv]) => `${mk}: ${mv}`)
+                                                  .join(' · ')
+                                              : String(v)}
+                                          </span>
+                                        </div>
+                                      ))}
+                                  </div>
+                                </details>
                               )}
                             </div>
                           ) : (
@@ -489,7 +554,7 @@ export const DoctorDashboardPage: React.FC = () => {
                           )}
                         </div>
 
-                        <div className="p-3.5 rounded-2xl bg-purple-50/80 border border-purple-100 text-xs">
+                        <div className="p-3.5 rounded-2xl bg-purple-50/80 border border-purple-100 text-xs sm:col-span-2">
                           <p className="font-bold text-[#3E1C71]">Authorized Recent Mood Trend</p>
                           {selectedFolder.moodHistory.length > 0 ? (
                             <div className="flex flex-wrap gap-1.5 mt-1.5">

@@ -24,6 +24,8 @@ import {
   MotherBabyIllustration,
 } from '../components/Artwork';
 import { LanguageToggle, MobileShell, ThemeToggle } from '../components/MobileShell';
+import { hasSkippedScreening } from './mother/ScreeningPages';
+import { USER_AGREEMENT_VERSION } from './LegalAgreementPage';
 
 export const SplashPage: React.FC = () => {
   const navigate = useNavigate();
@@ -152,10 +154,17 @@ export const SplashPage: React.FC = () => {
         </div>
       </main>
 
-      <footer className="relative z-10 text-center pb-6 px-4">
+      <footer className="relative z-10 text-center pb-6 px-4 space-y-1.5">
         <p className="text-[10px] tracking-[0.22em] text-purple-200/75 uppercase">
           SAFE · PRIVATE · MADE WITH CARE
         </p>
+        <button
+          type="button"
+          onClick={() => navigate('/legal')}
+          className="text-[11px] font-semibold text-purple-200/90 hover:text-white underline underline-offset-2 transition"
+        >
+          {t(lang, 'User Agreement, Strict Privacy Policy & Medical Disclaimer', 'ব্যবহারকারী চুক্তি, কঠোর গোপনীয়তা নীতিমালা ও চিকিৎসা সতর্কতা')}
+        </button>
       </footer>
     </div>
   );
@@ -354,12 +363,23 @@ export const RegisterPage: React.FC = () => {
   });
   const [showPass, setShowPass] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [acceptedAgreement, setAcceptedAgreement] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (!acceptedAgreement) {
+      setError(
+        t(
+          lang,
+          'Please read and accept the User Agreement, Strict Privacy Commitment, and Non-Diagnostic Medical Disclaimer to create your account.',
+          'অ্যাকাউন্ট তৈরি করতে অনুগ্রহ করে ব্যবহারকারী চুক্তি, কঠোর গোপনীয়তা নীতিমালা এবং চিকিৎসা সতর্কতায় সম্মতি দিন।'
+        )
+      );
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await apiFetch<{
@@ -372,6 +392,8 @@ export const RegisterPage: React.FC = () => {
           role: accountRole,
           ...form,
           phone: form.phone.startsWith('+880') ? form.phone : `+880${form.phone.replace(/^0+/, '')}`,
+          acceptedUserAgreement: true,
+          policyVersion: USER_AGREEMENT_VERSION,
         }),
       });
       setSession({
@@ -616,6 +638,42 @@ export const RegisterPage: React.FC = () => {
           </div>
           </div>
 
+          {/* Mandatory User Agreement & Strict Privacy Acceptance */}
+          <div className="p-3.5 rounded-2xl bg-purple-50/80 border border-purple-200/80 space-y-2">
+            <label className="flex items-start gap-2.5 cursor-pointer text-xs text-gray-700 leading-relaxed">
+              <input
+                type="checkbox"
+                required
+                checked={acceptedAgreement}
+                onChange={(e) => setAcceptedAgreement(e.target.checked)}
+                className="mt-0.5 w-4 h-4 accent-[#5E2B97] shrink-0"
+              />
+              <span>
+                {t(
+                  lang,
+                  'I have read and agree to the ',
+                  'আমি পড়েছি এবং সম্মতি দিচ্ছি '
+                )}
+                <button
+                  type="button"
+                  onClick={() => navigate('/legal')}
+                  className="font-bold text-[#5E2B97] underline hover:text-[#3E1C71]"
+                >
+                  {t(
+                    lang,
+                    'Jotno User Agreement, Strict Privacy Commitment & Medical Disclaimer',
+                    'যত্ন ব্যবহারকারী চুক্তি, কঠোর গোপনীয়তা অঙ্গীকার ও চিকিৎসা সতর্কতা'
+                  )}
+                </button>
+                {t(
+                  lang,
+                  '. I understand Jotno is non-diagnostic, is not an emergency service, and will never sell or use my personal information for any other purpose or circumstance.',
+                  '-তে। আমি বুঝি যে যত্ন কোনো রোগ নির্ণয়কারী বা জরুরি চিকিৎসা সেবা নয় এবং আমার ব্যক্তিগত তথ্য কখনোই অন্য কোনো উদ্দেশ্যে ব্যবহার করা হবে না।'
+                )}
+              </span>
+            </label>
+          </div>
+
           <button
             type="submit"
             disabled={submitting}
@@ -684,7 +742,8 @@ export const LoginPage: React.FC = () => {
         syncSupabaseSignIn(res.user.email, password).catch(() => {});
       }
       if (res.user.role === 'mother') {
-        navigate(res.hasCompletedScreening ? '/mother/home' : '/mother/screening/intro');
+        const goHome = Boolean(res.hasCompletedScreening) || hasSkippedScreening(res.user.id);
+        navigate(goHome ? '/mother/home' : '/mother/screening/intro');
       } else if (res.user.role === 'father') {
         navigate('/father/dashboard');
       } else if (res.user.role === 'doctor') {

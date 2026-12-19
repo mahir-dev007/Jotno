@@ -931,6 +931,14 @@ export const FatherProfilePage: React.FC = () => {
 
         <button
           type="button"
+          onClick={() => navigate('/legal')}
+          className="w-full py-3 rounded-2xl bg-white hover:bg-purple-50 border border-purple-200 text-[#5E2B97] font-bold text-xs"
+        >
+          {t(lang, 'Read User Agreement & Strict Privacy Policy', 'ব্যবহারকারী চুক্তি ও কঠোর গোপনীয়তা নীতিমালা পড়ুন')}
+        </button>
+
+        <button
+          type="button"
           onClick={async () => {
             const payload = await apiFetch('/api/auth/export-data');
             const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });

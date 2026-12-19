@@ -12,6 +12,7 @@ import { apiFetch, ApiError } from '../../lib/api';
 import { type DoctorProfile, useApp, type UserProfile } from '../../context/AppContext';
 import { DoctorIllustration, LotusLogo } from '../../components/Artwork';
 import { MobileShell } from '../../components/MobileShell';
+import { USER_AGREEMENT_VERSION } from '../LegalAgreementPage';
 
 export const DoctorWelcomePage: React.FC = () => {
   const navigate = useNavigate();
@@ -98,6 +99,7 @@ export const DoctorRegisterPage: React.FC = () => {
     workplaceId: '',
   });
   const [confirmed, setConfirmed] = useState(false);
+  const [acceptedAgreement, setAcceptedAgreement] = useState(false);
   const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -124,6 +126,7 @@ export const DoctorRegisterPage: React.FC = () => {
       workplaceId: 'sample-workplace-id.pdf',
     });
     setConfirmed(true);
+    setAcceptedAgreement(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -131,6 +134,10 @@ export const DoctorRegisterPage: React.FC = () => {
     setError('');
     if (!confirmed) {
       setError('Please confirm that the information and documents provided are authentic.');
+      return;
+    }
+    if (!acceptedAgreement) {
+      setError('Please read and accept the Jotno User Agreement, Strict Privacy Commitment & Independent Clinician Terms.');
       return;
     }
     setSubmitting(true);
@@ -148,7 +155,12 @@ export const DoctorRegisterPage: React.FC = () => {
         doctorProfile: DoctorProfile;
       }>('/api/auth/register-doctor', {
         method: 'POST',
-        body: JSON.stringify({ ...form, documents }),
+        body: JSON.stringify({
+          ...form,
+          documents,
+          acceptedUserAgreement: true,
+          policyVersion: USER_AGREEMENT_VERSION,
+        }),
       });
 
       setSession({ token: res.token, user: res.user, doctorProfile: res.doctorProfile });
@@ -361,6 +373,27 @@ export const DoctorRegisterPage: React.FC = () => {
             className="mt-0.5 w-4 h-4 accent-[#5E2B97]"
           />
           I confirm that the information and professional documents provided are accurate and authentic.
+        </label>
+
+        <label className="flex items-start gap-3 text-xs text-gray-700 cursor-pointer px-1">
+          <input
+            type="checkbox"
+            required
+            checked={acceptedAgreement}
+            onChange={(e) => setAcceptedAgreement(e.target.checked)}
+            className="mt-0.5 w-4 h-4 accent-[#5E2B97]"
+          />
+          <span>
+            I agree to the{' '}
+            <button
+              type="button"
+              onClick={() => navigate('/legal')}
+              className="font-bold text-[#5E2B97] underline hover:text-[#3E1C71]"
+            >
+              Jotno User Agreement, Strict Privacy Commitment &amp; Independent Clinician Terms
+            </button>
+            , including strict patient confidentiality and BMDC compliance.
+          </span>
         </label>
 
         <button

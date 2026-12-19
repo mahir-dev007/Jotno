@@ -40,17 +40,17 @@ app.get('/api/health', async (_req, res) => {
 
 app.get('/api/app/version', (_req, res) => {
   res.json({
-    latestVersion: process.env.APP_LATEST_VERSION || '1.2.0',
-    versionCode: Number(process.env.APP_VERSION_CODE || 3),
+    latestVersion: process.env.APP_LATEST_VERSION || '1.3.0',
+    versionCode: Number(process.env.APP_VERSION_CODE || 4),
     apkUrl:
       process.env.APP_APK_URL ||
       'https://github.com/mahir-dev007/Jotno/releases/latest/download/Jotno-Android.apk',
     releasePageUrl: 'https://github.com/mahir-dev007/Jotno/releases/latest',
     releaseNotesEn:
-      'Includes Solo Mini-Games & live Husband-Wife Multiplayer, Midnight Lavender Light & Dark Mode, curated PPD Videos (EN & বাংলা), Profile Photo upload, Supabase PostgreSQL persistence, and live Gemini AI.',
+      'v1.3.0: Replaces EPDS with public-domain PHQ-9 + Maternal Mental Health Screening (Sections A-G), optional skip on launch with Mother Dashboard screening card, Doctor Portal PHQ-9 intake summary, and strict User Agreement & Privacy Commitment.',
     releaseNotesBn:
-      'যুক্ত হয়েছে সোলো মিনি গেমস ও স্বামী-স্ত্রী মাল্টিপ্লেয়ার, লাইট ও ডার্ক মোড, পিপিডি ভিডিও ট্যাব, প্রোফাইল ছবি আপলোড, সুপাবেস ডেটা সিঙ্ক এবং লাইভ জেমিনি AI।',
-    updatedAt: '2026-12-18',
+      'v1.3.0: সর্বজনীন PHQ-9 ও মাতৃ মানসিক স্বাস্থ্য স্ক্রিনিং (বিভাগ ক-ছ), শুরুতে স্কিপ সুবিধা ও মায়ের ড্যাশবোর্ডে স্ক্রিনিং কার্ড, ডক্টর পোর্টালে বিস্তারিত ফলাফল এবং কঠোর ব্যবহারকারী চুক্তি ও গোপনীয়তা নীতিমালা যুক্ত হয়েছে।',
+    updatedAt: '2026-12-20',
   });
 });
 

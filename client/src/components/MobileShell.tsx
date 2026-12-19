@@ -6,6 +6,7 @@ import {
   BookOpen,
   Bot,
   CheckSquare,
+  ClipboardList,
   Compass,
   Gamepad2,
   Heart,
@@ -136,6 +137,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
 
   const motherDesktopLinks = [
     { id: 'home', label: t(lang, 'Home', 'হোম'), icon: Home, path: '/mother/home' },
+    { id: 'screening', label: t(lang, 'PHQ-9 Screening', 'PHQ-9 স্ক্রিনিং'), icon: ClipboardList, path: '/mother/screening/intro' },
     { id: 'progress', label: t(lang, 'Mood & Progress', 'মুড ও অগ্রগতি'), icon: BarChart3, path: '/mother/progress' },
     { id: 'videos', label: t(lang, 'PPD Videos', 'পিপিডি ভিডিও'), icon: PlayCircle, path: '/mother/videos' },
     { id: 'games', label: t(lang, 'Mini Games & Play', 'মিনি গেমস ও খেলা'), icon: Gamepad2, path: '/mother/games' },

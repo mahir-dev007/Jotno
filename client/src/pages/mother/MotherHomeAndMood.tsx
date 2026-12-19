@@ -4,8 +4,10 @@ import {
   Bot,
   CalendarDays,
   ChevronRight,
+  ClipboardList,
   Gamepad2,
   Heart,
+  RotateCcw,
   Smile,
   Sparkles,
   Users,
@@ -14,6 +16,7 @@ import { apiFetch } from '../../lib/api';
 import { syncSelfCareToSupabase } from '../../lib/syncStore';
 import { useApp } from '../../context/AppContext';
 import { t } from '../../i18n/translations';
+import { computePhq9Severity, getPhq9SeverityMeta, type Phq9Severity } from '../../data/screeningQuiz';
 import { MeditationIllustration, MotherBabyIllustration } from '../../components/Artwork';
 import { MobileShell } from '../../components/MobileShell';
 
@@ -38,15 +41,30 @@ export const MotherHomePage: React.FC = () => {
   const [selectedMood, setSelectedMood] = useState<string | null>(null);
   const [moodToast, setMoodToast] = useState('');
   const [encouragement, setEncouragement] = useState<{ father_name: string; message: string } | null>(null);
+  const [latestScreening, setLatestScreening] = useState<{
+    id: string;
+    phq9Score: number;
+    severity: Phq9Severity;
+    category: 'lower' | 'moderate' | 'high';
+    completedAt?: string;
+  } | null>(null);
 
   useEffect(() => {
     apiFetch<{
       entitlement: { free_sessions_remaining: number; replacements_remaining: number };
       latestMood?: { mood: string } | null;
+      latestScreening?: {
+        id: string;
+        phq9Score: number;
+        severity: Phq9Severity;
+        category: 'lower' | 'moderate' | 'high';
+        completedAt?: string;
+      } | null;
     }>('/api/mother/dashboard')
       .then((d) => {
         if (d.entitlement) setEntitlement(d.entitlement);
         if (d.latestMood?.mood) setSelectedMood(d.latestMood.mood);
+        if (d.latestScreening) setLatestScreening(d.latestScreening);
       })
       .catch(() => {});
     apiFetch<{ notes: Array<{ father_name: string; message: string }> }>('/api/mother/encouragements')
@@ -145,6 +163,97 @@ export const MotherHomePage: React.FC = () => {
               {moodToast && (
                 <p className="text-[11px] text-center font-semibold text-[#5E2B97] mt-2.5">{moodToast}</p>
               )}
+            </div>
+
+            {/* Maternal Mental Health Screening (PHQ-9 + Sections A-G) Dashboard Card */}
+            <div className="mj-card rounded-3xl p-4 sm:p-5 border border-[#784BA8]/35 bg-gradient-to-br from-white via-[#FAF5FF] to-[#F3E8FF] space-y-3">
+              <div className="flex items-start gap-3.5">
+                <div className="w-12 h-12 rounded-2xl bg-[#EDE2FA] text-[#5E2B97] flex items-center justify-center shrink-0">
+                  <ClipboardList className="w-6 h-6" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-bold text-sm sm:text-base text-[#240E47]">
+                      {t(lang, 'Maternal Mental Health Screening', 'মাতৃ মানসিক স্বাস্থ্য যাচাইকরণ')}
+                    </p>
+                    {latestScreening ? (
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                          getPhq9SeverityMeta(
+                            latestScreening.severity || computePhq9Severity(latestScreening.phq9Score),
+                            lang
+                          ).badgeBg
+                        }`}
+                      >
+                        PHQ-9: {latestScreening.phq9Score}/27 ·{' '}
+                        {
+                          getPhq9SeverityMeta(
+                            latestScreening.severity || computePhq9Severity(latestScreening.phq9Score),
+                            lang
+                          ).label
+                        }
+                      </span>
+                    ) : (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-[#4A2574] border border-purple-200">
+                        {t(lang, 'PHQ-9 · Take anytime', 'PHQ-9 · যেকোনো সময় নিন')}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-gray-600 mt-1 leading-relaxed">
+                    {latestScreening
+                      ? t(
+                          lang,
+                          `Last completed ${
+                            latestScreening.completedAt
+                              ? new Date(latestScreening.completedAt).toLocaleDateString()
+                              : 'recently'
+                          }. Confidential PHQ-9 & maternal intake (not a diagnosis).`,
+                          `সর্বশেষ সম্পন্ন: ${
+                            latestScreening.completedAt
+                              ? new Date(latestScreening.completedAt).toLocaleDateString()
+                              : 'সম্প্রতি'
+                          }। গোপনীয় PHQ-9 ও মানসিক স্বাস্থ্য মূল্যায়ন (রোগ নির্ণয় নয়)।`
+                        )
+                      : t(
+                          lang,
+                          'Skipped at launch? Take the confidential PHQ-9 & maternal mental health quiz (Sections A–G) whenever you feel ready.',
+                          'শুরুতে স্কিপ করেছেন? যখনই প্রস্তুত মনে করবেন, গোপনীয় PHQ-9 ও মাতৃ মানসিক স্বাস্থ্য কুইজটি (বিভাগ ক–ছ) এখান থেকে নিতে পারবেন।'
+                        )}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {latestScreening ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/mother/screening/report')}
+                      className="flex-1 min-w-[140px] mj-btn-primary py-2.5 px-4 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5"
+                    >
+                      {t(lang, 'View Report', 'প্রতিবেদন দেখুন')}
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/mother/screening/questions')}
+                      className="py-2.5 px-4 rounded-2xl bg-white border border-purple-200 text-xs font-bold text-[#5E2B97] hover:bg-purple-50 flex items-center justify-center gap-1.5 transition"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      {t(lang, 'Retake', 'আবার নিন')}
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/mother/screening/intro')}
+                    className="w-full mj-btn-primary py-2.5 px-4 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5"
+                  >
+                    {t(lang, 'Start Screening Quiz (PHQ-9)', 'স্ক্রিনিং কুইজ শুরু করুন (PHQ-9)')}
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Free Sessions & Replacements strip (visible here on mobile/tablet, side panel on desktop) */}
@@ -293,11 +402,13 @@ export const MotherHomePage: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={() => navigate('/mother/screening/intro')}
+                onClick={() => navigate(latestScreening ? '/mother/screening/report' : '/mother/screening/intro')}
                 className="mt-3 text-xs font-semibold text-[#5E2B97] hover:underline flex items-center gap-1"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                {t(lang, 'View or retake well-being check-in', 'মানসিক সুস্থতা চেক-ইন দেখুন')}
+                {latestScreening
+                  ? t(lang, 'View PHQ-9 screening report', 'PHQ-9 স্ক্রিনিং প্রতিবেদন দেখুন')
+                  : t(lang, 'Take PHQ-9 screening quiz', 'PHQ-9 স্ক্রিনিং কুইজ নিন')}
               </button>
             </div>
           </div>

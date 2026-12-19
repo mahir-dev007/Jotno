@@ -164,13 +164,57 @@ router.get(
       motherId
     );
 
-    const screening =
+    const screeningRow =
       Number(auth.allow_screening) === 1
-        ? await dbGet(
-            'SELECT id, internal_score, category, self_harm_flag, completed_at FROM screenings WHERE mother_id = ? ORDER BY completed_at DESC LIMIT 1',
+        ? await dbGet<Record<string, unknown>>(
+            'SELECT id, answers_json, internal_score, category, self_harm_flag, completed_at FROM screenings WHERE mother_id = ? ORDER BY completed_at DESC LIMIT 1',
             motherId
           )
         : null;
+
+    let screening: Record<string, unknown> | null = null;
+    if (screeningRow) {
+      let parsed: Record<string, unknown> | number[] | null = null;
+      try {
+        parsed = JSON.parse(String(screeningRow.answers_json || '{}'));
+      } catch {
+        parsed = null;
+      }
+      const isObj = parsed && !Array.isArray(parsed) && typeof parsed === 'object';
+      const obj = (isObj ? parsed : {}) as Record<string, unknown>;
+      const phq9Score =
+        typeof obj.phq9Score === 'number'
+          ? obj.phq9Score
+          : Number(screeningRow.internal_score || 0);
+      const severity =
+        typeof obj.severity === 'string'
+          ? obj.severity
+          : phq9Score >= 20
+          ? 'severe'
+          : phq9Score >= 15
+          ? 'moderately_severe'
+          : phq9Score >= 10
+          ? 'moderate'
+          : phq9Score >= 5
+          ? 'mild'
+          : 'minimal';
+      const flags = (obj.flags && typeof obj.flags === 'object' ? obj.flags : {}) as Record<string, unknown>;
+      screening = {
+        id: screeningRow.id,
+        internal_score: phq9Score,
+        phq9Score,
+        severity,
+        category: screeningRow.category,
+        self_harm_flag: Number(screeningRow.self_harm_flag || 0),
+        selfHarmFlag: Boolean(Number(screeningRow.self_harm_flag) === 1 || flags.selfHarmFlag),
+        bipolarFlag: Boolean(flags.bipolarFlag),
+        unsafeFlag: Boolean(flags.unsafeFlag),
+        functionalDifficulty: typeof obj.functionalDifficulty === 'string' ? obj.functionalDifficulty : null,
+        phq9Answers: Array.isArray(obj.phq9Answers) ? obj.phq9Answers : [],
+        sections: obj.sections && typeof obj.sections === 'object' ? obj.sections : {},
+        completed_at: screeningRow.completed_at,
+      };
+    }
 
     const moodHistory =
       Number(auth.allow_mood_history) === 1

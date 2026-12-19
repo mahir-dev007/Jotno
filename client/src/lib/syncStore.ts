@@ -5,7 +5,7 @@ const CACHE_PREFIX = 'mj_local_cache_v1_';
 
 interface QueuedOp {
   id: string;
-  table: 'profiles' | 'epds_screenings' | 'chat_messages' | 'self_care_logs';
+  table: 'profiles' | 'mental_health_screenings' | 'chat_messages' | 'self_care_logs';
   op: 'insert' | 'upsert';
   payload: Record<string, unknown>;
   createdAt: string;
@@ -148,28 +148,38 @@ export async function syncProfileToSupabase(profile: Record<string, unknown>): P
 }
 
 export async function syncScreeningToSupabase(params: {
-  answers: number[];
-  totalScore: number;
+  screeningType?: string;
+  phq9Answers: number[];
+  phq9Score: number;
+  severity: string;
   category: 'lower' | 'moderate' | 'high';
   selfHarmFlag: boolean;
+  functionalDifficulty?: string | null;
+  sections?: Record<string, unknown>;
 }): Promise<void> {
   const cached = readLocalCache<Array<Record<string, unknown>>>('screenings', []);
   cached.unshift({ ...params, created_at: new Date().toISOString() });
   writeLocalCache('screenings', cached.slice(0, 20));
 
   const payload = {
-    answers_json: params.answers,
-    total_score: params.totalScore,
+    screening_type: params.screeningType || 'phq9_matrijo_v1',
+    answers_json: {
+      phq9Answers: params.phq9Answers,
+      functionalDifficulty: params.functionalDifficulty || null,
+      sections: params.sections || {},
+    },
+    phq9_score: params.phq9Score,
+    severity: params.severity,
     category: params.category,
     self_harm_flag: params.selfHarmFlag,
   };
   const uid = await getSupabaseUserId();
   if (!supabase || !uid) {
-    if (isSupabaseConfigured) enqueue({ table: 'epds_screenings', op: 'insert', payload });
+    if (isSupabaseConfigured) enqueue({ table: 'mental_health_screenings', op: 'insert', payload });
     return;
   }
-  const { error } = await supabase.from('epds_screenings').insert({ user_id: uid, ...payload });
-  if (error) enqueue({ table: 'epds_screenings', op: 'insert', payload });
+  const { error } = await supabase.from('mental_health_screenings').insert({ user_id: uid, ...payload });
+  if (error) enqueue({ table: 'mental_health_screenings', op: 'insert', payload });
 }
 
 export async function syncChatMessageToSupabase(params: {

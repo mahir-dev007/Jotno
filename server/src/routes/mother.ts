@@ -17,6 +17,51 @@ function todayStr(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+function computePhq9Severity(score: number): 'minimal' | 'mild' | 'moderate' | 'moderately_severe' | 'severe' {
+  if (score >= 20) return 'severe';
+  if (score >= 15) return 'moderately_severe';
+  if (score >= 10) return 'moderate';
+  if (score >= 5) return 'mild';
+  return 'minimal';
+}
+
+function formatScreeningRow(row: Record<string, unknown> | undefined | null) {
+  if (!row) return null;
+  let parsed: Record<string, unknown> | number[] | null = null;
+  try {
+    parsed = JSON.parse(String(row.answers_json || '{}'));
+  } catch {
+    parsed = null;
+  }
+
+  const isStructured = parsed && !Array.isArray(parsed) && typeof parsed === 'object';
+  const obj = (isStructured ? parsed : {}) as Record<string, unknown>;
+  const phq9Score =
+    typeof obj.phq9Score === 'number' ? obj.phq9Score : Number(row.internal_score || 0);
+  const severity =
+    typeof obj.severity === 'string'
+      ? obj.severity
+      : computePhq9Severity(Math.min(27, Math.max(0, phq9Score)));
+  const flags = (obj.flags && typeof obj.flags === 'object' ? obj.flags : {}) as Record<string, unknown>;
+
+  return {
+    id: String(row.id),
+    screeningType: String(obj.version || 'phq9_matrijo_v1'),
+    phq9Score,
+    severity,
+    category: String(row.category || 'lower') as 'lower' | 'moderate' | 'high',
+    selfHarmFlag: Boolean(Number(row.self_harm_flag) === 1 || flags.selfHarmFlag),
+    bipolarFlag: Boolean(flags.bipolarFlag),
+    unsafeFlag: Boolean(flags.unsafeFlag),
+    functionalDifficulty: typeof obj.functionalDifficulty === 'string' ? obj.functionalDifficulty : null,
+    phq9Answers: Array.isArray(obj.phq9Answers) ? obj.phq9Answers : Array.isArray(parsed) ? parsed : [],
+    sections: obj.sections && typeof obj.sections === 'object' ? obj.sections : {},
+    completedAt: String(row.completed_at || ''),
+    completed_at: String(row.completed_at || ''),
+    self_harm_flag: Number(row.self_harm_flag || 0),
+  };
+}
+
 // GET /api/mother/dashboard
 router.get(
   '/dashboard',
@@ -40,8 +85,8 @@ router.get(
       motherId
     );
 
-    const latestScreening = await dbGet(
-      'SELECT id, category, self_harm_flag, completed_at FROM screenings WHERE mother_id = ? ORDER BY completed_at DESC LIMIT 1',
+    const latestScreeningRow = await dbGet<Record<string, unknown>>(
+      'SELECT id, answers_json, internal_score, category, self_harm_flag, completed_at FROM screenings WHERE mother_id = ? ORDER BY completed_at DESC LIMIT 1',
       motherId
     );
 
@@ -57,34 +102,67 @@ router.get(
     res.json({
       entitlement,
       latestMood: latestMood || null,
-      latestScreening: latestScreening || null,
+      latestScreening: formatScreeningRow(latestScreeningRow),
       unreadNotifications,
     });
   })
 );
 
-// POST /api/mother/screening
+// POST /api/mother/screening (PHQ-9 Section A + Maternal Mental Health Sections B-G)
 router.post(
   '/screening',
   asyncHandler(async (req: AuthedRequest, res) => {
     const motherId = req.user!.userId;
-    const { answers, selfHarmConcern } = req.body || {};
+    const { phq9Answers, answers, functionalDifficulty, sections } = req.body || {};
 
-    if (!Array.isArray(answers) || answers.length !== 10) {
-      res.status(400).json({ error: 'Please answer all 10 check-in questions.' });
+    const rawPhq9 = Array.isArray(phq9Answers) ? phq9Answers : Array.isArray(answers) ? answers : null;
+    if (!rawPhq9 || rawPhq9.length !== 9) {
+      res.status(400).json({ error: 'Please answer all 9 PHQ-9 questions in Section A.' });
       return;
     }
 
-    const numericAnswers = answers.map((a) => Math.max(0, Math.min(3, Number(a) || 0)));
-    const internalScore = numericAnswers.reduce((sum, n) => sum + n, 0);
-    const selfHarmFlag = selfHarmConcern ? 1 : 0;
+    const numericPhq9 = rawPhq9.map((a) => Math.max(0, Math.min(3, Math.round(Number(a) || 0))));
+    const phq9Score = numericPhq9.reduce((sum, n) => sum + n, 0);
+    const severity = computePhq9Severity(phq9Score);
+
+    const safeSections = sections && typeof sections === 'object' ? (sections as Record<string, unknown>) : {};
+    const q10 =
+      typeof functionalDifficulty === 'string' && functionalDifficulty.trim()
+        ? functionalDifficulty.trim()
+        : typeof safeSections.q10 === 'string'
+        ? safeSections.q10.trim()
+        : null;
+
+    const q9SelfHarm = numericPhq9[8] > 0;
+    const bipolarFlag = safeSections.q15 === 'Yes.';
+    const unsafeFlag =
+      Array.isArray(safeSections.q25) &&
+      safeSections.q25.includes('Domestic violence or feeling unsafe.');
+    const selfHarmFlag = q9SelfHarm ? 1 : 0;
 
     let category: 'lower' | 'moderate' | 'high' = 'lower';
-    if (selfHarmFlag || internalScore >= 16) {
+    if (selfHarmFlag || phq9Score >= 15 || unsafeFlag) {
       category = 'high';
-    } else if (internalScore >= 9) {
+    } else if (phq9Score >= 5) {
       category = 'moderate';
     }
+
+    const structuredPayload = {
+      version: 'phq9_matrijo_v1',
+      phq9Answers: numericPhq9,
+      phq9Score,
+      severity,
+      functionalDifficulty: q10,
+      flags: {
+        selfHarmFlag: q9SelfHarm,
+        bipolarFlag,
+        unsafeFlag,
+      },
+      sections: {
+        ...safeSections,
+        ...(q10 ? { q10 } : {}),
+      },
+    };
 
     const id = generateId('scr');
     await dbRun(
@@ -92,27 +170,36 @@ router.post(
        VALUES (?, ?, ?, ?, ?, ?)`,
       id,
       motherId,
-      JSON.stringify(numericAnswers),
-      internalScore,
+      JSON.stringify(structuredPayload),
+      phq9Score,
       category,
       selfHarmFlag
     );
 
     await dbRun(
       `INSERT INTO notifications (id, user_id, type, title, body)
-       VALUES (?, ?, 'screening', 'Well-Being Check-In Completed', 'Your gentle postpartum check-in summary is ready to view inside Matri-Jotno.')`,
+       VALUES (?, ?, 'screening', 'Maternal Mental Health Screening Completed', 'Your confidential PHQ-9 & maternal mental health screening summary is ready to view inside Matri-Jotno.')`,
       generateId('ntf'),
       motherId
     );
 
     logAccess(motherId, 'mother', 'COMPLETE_SCREENING', 'screening', id);
 
+    const completedAt = new Date().toISOString();
     res.status(201).json({
       id,
       completed: true,
+      screeningType: 'phq9_matrijo_v1',
+      phq9Score,
+      severity,
       category,
-      selfHarmFlag: Boolean(selfHarmFlag),
-      completedAt: new Date().toISOString(),
+      selfHarmFlag: q9SelfHarm,
+      bipolarFlag,
+      unsafeFlag,
+      functionalDifficulty: q10,
+      phq9Answers: numericPhq9,
+      sections: structuredPayload.sections,
+      completedAt,
     });
   })
 );
@@ -123,10 +210,23 @@ router.get(
   asyncHandler(async (req: AuthedRequest, res) => {
     const motherId = req.user!.userId;
     const row = await dbGet<Record<string, unknown>>(
-      'SELECT id, category, self_harm_flag, completed_at FROM screenings WHERE mother_id = ? ORDER BY completed_at DESC LIMIT 1',
+      'SELECT id, answers_json, internal_score, category, self_harm_flag, completed_at FROM screenings WHERE mother_id = ? ORDER BY completed_at DESC LIMIT 1',
       motherId
     );
-    res.json({ screening: row || null });
+    res.json({ screening: formatScreeningRow(row) });
+  })
+);
+
+// GET /api/mother/screenings
+router.get(
+  '/screenings',
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const motherId = req.user!.userId;
+    const rows = await dbAll<Record<string, unknown>>(
+      'SELECT id, answers_json, internal_score, category, self_harm_flag, completed_at FROM screenings WHERE mother_id = ? ORDER BY completed_at DESC LIMIT 10',
+      motherId
+    );
+    res.json({ screenings: rows.map((r) => formatScreeningRow(r)).filter(Boolean) });
   })
 );
 

@@ -1,7 +1,7 @@
 import { apiFetch } from './api';
 
-export const APP_VERSION = '1.2.0';
-export const APP_VERSION_CODE = 3;
+export const APP_VERSION = '1.3.0';
+export const APP_VERSION_CODE = 4;
 export const DEFAULT_APK_URL =
   'https://github.com/mahir-dev007/Jotno/releases/latest/download/Jotno-Android.apk';
 export const DEFAULT_RELEASE_PAGE =

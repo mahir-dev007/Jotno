@@ -80,10 +80,18 @@ router.post(
       bloodType,
       password,
       confirmPassword,
+      acceptedUserAgreement,
+      policyVersion,
     } = req.body || {};
 
     if (role !== 'mother' && role !== 'father') {
       res.status(400).json({ error: 'Account type must be mother or father.' });
+      return;
+    }
+    if (acceptedUserAgreement !== true) {
+      res.status(400).json({
+        error: 'You must read and accept the Jotno User Agreement and Privacy Commitment before creating an account.',
+      });
       return;
     }
     if (!fullName || !email || !phone || !address || !bloodType || !password) {
@@ -163,12 +171,15 @@ router.post(
       );
     }
 
+    const version = typeof policyVersion === 'string' && policyVersion.trim() ? policyVersion.trim() : '2026.2-MJ-UA';
     logAccess(userId, role, 'REGISTER', 'user', userId);
+    logAccess(userId, role, 'ACCEPT_USER_AGREEMENT', 'policy', version);
     await dbRun(
       `INSERT INTO user_consents (id, user_id, policy_version, accepted_non_diagnostic, accepted_privacy)
-       VALUES (?, ?, '2026.1-MJ', 1, 1)`,
+       VALUES (?, ?, ?, 1, 1)`,
       generateId('cns'),
-      userId
+      userId,
+      version
     );
     const user = (await dbGet<Record<string, unknown>>('SELECT * FROM users WHERE id = ?', userId))!;
     const token = signToken({ userId, role, email: normalizedEmail });
@@ -198,10 +209,18 @@ router.post(
       password,
       confirmPassword,
       documents,
+      acceptedUserAgreement,
+      policyVersion,
     } = req.body || {};
 
     if (!fullName || !email || !phone || !specialization || !password) {
       res.status(400).json({ error: 'Please complete all required doctor registration fields.' });
+      return;
+    }
+    if (acceptedUserAgreement !== true) {
+      res.status(400).json({
+        error: 'You must accept the Jotno User Agreement, Strict Privacy Commitment & Independent Clinician Terms.',
+      });
       return;
     }
     if (confirmPassword !== undefined && password !== confirmPassword) {
@@ -249,7 +268,16 @@ router.post(
 
     await dbRun('INSERT INTO doctor_availability (doctor_id) VALUES (?) ON CONFLICT DO NOTHING', userId);
 
+    const version = typeof policyVersion === 'string' && policyVersion.trim() ? policyVersion.trim() : '2026.2-MJ-UA';
     logAccess(userId, 'doctor', 'DOCTOR_REGISTER', 'doctor_profile', appRef);
+    logAccess(userId, 'doctor', 'ACCEPT_USER_AGREEMENT', 'policy', version);
+    await dbRun(
+      `INSERT INTO user_consents (id, user_id, policy_version, accepted_non_diagnostic, accepted_privacy)
+       VALUES (?, ?, ?, 1, 1)`,
+      generateId('cns'),
+      userId,
+      version
+    );
     const user = (await dbGet<Record<string, unknown>>('SELECT * FROM users WHERE id = ?', userId))!;
     const doctorProfile = (await dbGet<Record<string, unknown>>(
       'SELECT * FROM doctor_profiles WHERE user_id = ?',

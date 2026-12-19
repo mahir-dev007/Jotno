@@ -545,6 +545,14 @@ export const MotherProfilePage: React.FC = () => {
               </p>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() => navigate('/legal')}
+            className="w-full py-2.5 px-3 rounded-xl bg-white hover:bg-purple-50 border border-purple-200 text-xs font-bold text-[#5E2B97] flex items-center justify-center gap-1.5"
+          >
+            <FileText className="w-3.5 h-3.5" />
+            {t(lang, 'Read User Agreement & Strict Privacy Policy', 'ব্যবহারকারী চুক্তি ও কঠোর গোপনীয়তা নীতিমালা পড়ুন')}
+          </button>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <button
               type="button"

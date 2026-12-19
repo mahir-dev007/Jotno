@@ -73,18 +73,20 @@ create trigger on_auth_user_created
 
 revoke execute on function public.handle_new_user() from public, anon, authenticated;
 
--- 2. EPDS Self-Check Screenings
-create table if not exists public.epds_screenings (
+-- 2. PHQ-9 & Maternal Mental Health Screenings (Public-Domain PHQ-9 + Sections B-G)
+create table if not exists public.mental_health_screenings (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
+  screening_type text not null default 'phq9_matrijo_v1',
   answers_json jsonb not null,
-  total_score integer not null check (total_score >= 0 and total_score <= 30),
+  phq9_score integer not null check (phq9_score >= 0 and phq9_score <= 27),
+  severity text not null default 'minimal' check (severity in ('minimal', 'mild', 'moderate', 'moderately_severe', 'severe')),
   category text not null default 'lower' check (category in ('lower', 'moderate', 'high')),
   self_harm_flag boolean not null default false,
   created_at timestamptz not null default now()
 );
 
-create index if not exists idx_epds_user_created on public.epds_screenings (user_id, created_at desc);
+create index if not exists idx_mh_screenings_user_created on public.mental_health_screenings (user_id, created_at desc);
 
 -- 3. Jotno AI Chat Messages (Strictly Private to Owner)
 create table if not exists public.chat_messages (
@@ -115,7 +117,7 @@ create index if not exists idx_self_care_user_completed on public.self_care_logs
 -- ============================================================================
 
 alter table public.profiles enable row level security;
-alter table public.epds_screenings enable row level security;
+alter table public.mental_health_screenings enable row level security;
 alter table public.chat_messages enable row level security;
 alter table public.self_care_logs enable row level security;
 
@@ -139,22 +141,22 @@ create policy "Users can update own profile"
   using ((select auth.uid()) = id)
   with check ((select auth.uid()) = id);
 
--- EPDS Screenings policies
-drop policy if exists "Users can view own screenings" on public.epds_screenings;
+-- Maternal Mental Health Screenings policies
+drop policy if exists "Users can view own screenings" on public.mental_health_screenings;
 create policy "Users can view own screenings"
-  on public.epds_screenings for select
+  on public.mental_health_screenings for select
   to authenticated
   using ((select auth.uid()) = user_id);
 
-drop policy if exists "Users can insert own screenings" on public.epds_screenings;
+drop policy if exists "Users can insert own screenings" on public.mental_health_screenings;
 create policy "Users can insert own screenings"
-  on public.epds_screenings for insert
+  on public.mental_health_screenings for insert
   to authenticated
   with check ((select auth.uid()) = user_id);
 
-drop policy if exists "Users can delete own screenings" on public.epds_screenings;
+drop policy if exists "Users can delete own screenings" on public.mental_health_screenings;
 create policy "Users can delete own screenings"
-  on public.epds_screenings for delete
+  on public.mental_health_screenings for delete
   to authenticated
   using ((select auth.uid()) = user_id);
 

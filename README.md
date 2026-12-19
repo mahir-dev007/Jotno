@@ -44,10 +44,10 @@ Jotno bridges the gap between unexpressed postpartum struggles and accessible da
 | **Jotno AI Companion** | Live empathetic 24/7 bilingual AI companion (**Google Gemini `gemini-3.5-flash-lite`**) with quick-reply chips, role-aware suggestions, strict non-diagnostic guardrails, and automatic Bangladesh crisis escalation (`999` & Kaan Pete Roi). |
 | **Curated PPD Videos (EN & বাংলা)** | Dedicated **Videos** tab in both Mother Mode and Father Mode featuring verified clinician videos (Mayo Clinic, Cleveland Clinic, LifeSpring, Prothom Alo, Jamuna TV, Channel 24, and Jotno Official) with watched-progress tracking. |
 | **Mini-Games & Husband–Wife Multiplayer** | 3 calming solo games (**Lavender Memory Match**, **Lotus Bubble Pop**, **Cozy 2048 Bloom**) plus 3 live **Husband & Wife Multiplayer** games (**Couple Tic-Tac-Toe**, **Couple Quiz Sync**, **Co-op Love Story Builder**) supporting both live 2-phone sync and same-device Pass & Play. |
-| **EPDS Self-Check Screening** | 10-question postpartum well-being reflection flow with supportive non-judgmental guidance, clinical safety check, and persistent Supabase storage. |
+| **PHQ-9 & Maternal Mental Health Screening** | Public-domain **PHQ-9 (Q1–Q9)** depression severity screening + comprehensive **Sections B–G (Q10–Q30)** maternal mental health intake (functional difficulty, history, medications, psychosocial & postpartum context), optional launch skip with a dedicated **Mother Dashboard** screening card, clinician alert flags, and persistent Supabase storage. |
 | **Motherhood Circle & Dad Community** | Role-isolated peer communities with anonymous posting, profile avatars, likes, Enter-to-submit comments, owner delete, and safety reporting. |
 | **Father Mode & Father Academy** | Consent-gated partner mood updates (*support, never surveillance*), Guidelines for Father, **Night-Shift & Protected Rest Planner**, **Supportive Conversation Scripts**, One-Way Kindness Notes, daily checklist, Articles Library, 4-lesson PPD Micro Course + Quiz, and Animation Storyboards. |
-| **Doctor Portal, Admin Desk & In-App Updates** | BMDC credential registration & verification lock, isolated mother-authorized patient folders, printable clinical documents, payment-gated appointment notifications, community safety moderation, CSV audit logs, and **In-App APK Update Checker (`v1.2.0`)**. |
+| **Doctor Portal, Admin Desk & In-App Updates** | BMDC credential registration & verification lock, isolated mother-authorized patient folders, printable clinical documents, payment-gated appointment notifications, community safety moderation, CSV audit logs, and **In-App APK Update Checker (`v1.3.0`)**. |
 
 ---
 
@@ -69,7 +69,7 @@ Jotno bridges the gap between unexpressed postpartum struggles and accessible da
 - **Backend & Serverless API:** Node.js, Express, TypeScript, Vercel Serverless Functions (`api/index.js`)
 - **Database, Auth & Persistent Sync:** **Supabase** (PostgreSQL, Auth, Row Level Security via `supabase/schema.sql`) + `localStorage` offline retry queue for zero-data-loss syncing + SQLite local dev engine
 - **AI Companion:** Multi-provider free AI router (Live **Google Gemini `gemini-3.5-flash-lite`**, Local Ollama `gemma4:12b`, Groq Free Tier, OpenRouter Free, plus safe bilingual fallback)
-- **Hosting & CI/CD:** **Vercel** (Production Web & Serverless API) + GitHub Actions automated Android APK build & GitHub Releases (`v1.2.0`)
+- **Hosting & CI/CD:** **Vercel** (Production Web & Serverless API) + GitHub Actions automated Android APK build & GitHub Releases (`v1.3.0`)
 - **Design System:** Soft pastel lavender Light Mode & Midnight Lavender Dark Mode (`#431A60`, `#7A4C9E`, `#F4EAFF`, `#0E061C`), native Android `StatusBar` sync, Playfair Display & Noto Serif/Sans Bengali typography, custom lotus iconography
 
 ---
@@ -87,7 +87,7 @@ npm --prefix server install
 
 ### 2. Configure Supabase Environment Variables
 1. Create a free project at [supabase.com](https://supabase.com).
-2. Open **SQL Editor -> New Query**, paste the contents of [`supabase/schema.sql`](./supabase/schema.sql), and run it to create `profiles`, `epds_screenings`, `chat_messages`, and `self_care_logs` with Row Level Security (RLS) enabled.
+2. Open **SQL Editor -> New Query**, paste the contents of [`supabase/schema.sql`](./supabase/schema.sql), and run it to create `profiles`, `mental_health_screenings`, `chat_messages`, and `self_care_logs` with Row Level Security (RLS) enabled.
 3. Copy `client/.env.example` to `client/.env.local` (gitignored) and add your credentials:
    ```env
    VITE_SUPABASE_URL=https://your-project-ref.supabase.co
@@ -106,21 +106,22 @@ npm start
 ```
 
 ### Getting Started
-Create a real account directly from the app as a **Mother**, **Father**, or **Doctor / Mental Health Professional**—all user profiles, profile photos, hydration logs, journals, sleep records, mood entries, EPDS screenings, and AI conversations persist directly in **Supabase PostgreSQL** with zero pre-seeded dummy data.
+Create a real account directly from the app as a **Mother**, **Father**, or **Doctor / Mental Health Professional**—all user profiles, profile photos, hydration logs, journals, sleep records, mood entries, PHQ-9 & maternal mental health screenings, and AI conversations persist directly in **Supabase PostgreSQL** with zero pre-seeded dummy data.
 
 ---
 
 ## Roadmap
 
-- [x] **Phase 1:** Problem research, visual design system, interactive Figma prototype (Mother Mode, Father Mode, Self-Care, EPDS flow, and Jotno AI Chat), and awareness demonstration video.
+- [x] **Phase 1:** Problem research, visual design system, interactive Figma prototype (Mother Mode, Father Mode, Self-Care, Screening flow, and Jotno AI Chat), and awareness demonstration video.
 - [x] **Phase 2:** Full-stack responsive Web App (Mobile, Tablet, PC) + Capacitor Android project, live free AI companion, Supabase Auth/PostgreSQL RLS persistent sync, Doctor Portal, Admin Governance Desk, and Vercel production deployment.
-- [x] **Phase 3:** Full **বাংলা & English** bilingual support, Light & Dark Mode, curated PPD Videos tab, Solo Mini-Games & live Husband–Wife Multiplayer, Profile Photo Upload, In-App Android APK Update Checker (`v1.2.0`), Personal Safety Plan, Newborn Care Log, Protected Rest Planner, Supportive Father Scripts, and verified emergency helpline escalation (`999`, Kaan Pete Roi).
+- [x] **Phase 3:** Full **বাংলা & English** bilingual support, Light & Dark Mode, curated PPD Videos tab, Solo Mini-Games & live Husband–Wife Multiplayer, Profile Photo Upload, In-App Android APK Update Checker (`v1.3.0`), Personal Safety Plan, Newborn Care Log, Protected Rest Planner, Supportive Father Scripts, and verified emergency helpline escalation (`999`, Kaan Pete Roi).
 
 ---
 
-## License
+## License & User Agreement
 
-This project is open-source and licensed under the **GNU Affero General Public License v3.0 (GNU AGPLv3)**. See the [`LICENSE`](./LICENSE) file for full details.
+- **Open-Source License:** Licensed under the **GNU Affero General Public License v3.0 (GNU AGPLv3)**. See [`LICENSE`](./LICENSE).
+- **User Agreement & Strict Privacy Policy:** See [`USER_AGREEMENT.md`](./USER_AGREEMENT.md) (also available in-app at `/legal` and accepted during registration). We never sell, share, advertise with, train AI models on, or use personal information for any other purpose or circumstance.
 
 ---
 

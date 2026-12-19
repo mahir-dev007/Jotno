@@ -65,6 +65,7 @@ import { DoctorDashboardPage } from './pages/doctor/DoctorDashboardPage';
 import { AdminVerificationPage } from './pages/admin/AdminVerificationPage';
 import { VideosPage } from './pages/VideosPage';
 import { GamesPage } from './pages/GamesPage';
+import { LegalAgreementPage } from './pages/LegalAgreementPage';
 
 const RequireRole: React.FC<{ roles: UserRole[]; children: React.ReactNode }> = ({
   roles,
@@ -94,6 +95,7 @@ export const App: React.FC = () => (
         <Route path="/welcome/:role" element={<RoleWelcomePage />} />
         <Route path="/register/:role" element={<RegisterPage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/legal" element={<LegalAgreementPage />} />
 
         {/* Mother Mode */}
         <Route path="/mother/screening/intro" element={<RequireRole roles={['mother']}><ScreeningIntroPage /></RequireRole>} />
