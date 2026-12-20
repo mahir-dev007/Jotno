@@ -686,19 +686,51 @@ export const FatherConsultationPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="mj-card rounded-3xl p-4 space-y-3">
-          <p className="text-sm font-bold text-[#240E47]">Verified Psychiatrists on Matri-Jotno</p>
-          {docs.length === 0 ? (
-            <p className="text-xs text-gray-500">
+        <div className="rounded-3xl bg-[#F3E9FC]/85 border border-purple-200/80 p-4 sm:p-5 space-y-3.5">
+          <div className="space-y-1">
+            <h2 className="font-sans text-lg font-extrabold text-[#3E1C71]">
+              {t(lang, 'Available Specialists', 'উপলব্ধ বিশেষজ্ঞগণ')}
+            </h2>
+            <p className="text-xs text-gray-700 leading-relaxed">
               {t(
                 lang,
-                'Verified psychiatrists will appear here once approved by Matri-Jotno clinical verification.',
-                'যাচাইকৃত মনোরোগ বিশেষজ্ঞরা অনুমোদিত হওয়ার পর এখানে দেখা যাবে।'
+                'Connect with qualified professionals who can support your family’s mental health and well-being.',
+                'আপনার পরিবারের মানসিক স্বাস্থ্য ও সুস্থতায় সহায়তা করতে সক্ষম যোগ্য বিশেষজ্ঞদের সাথে যুক্ত হোন।'
               )}
             </p>
+            {docs.length === 0 && (
+              <p className="text-xs font-medium text-[#5E2B97]">
+                {t(
+                  lang,
+                  'Demo only. These profiles do not represent real doctors.',
+                  'শুধুমাত্র ডেমোর জন্য। এই প্রোফাইলগুলো বাস্তব চিকিৎসক নন।'
+                )}
+              </p>
+            )}
+          </div>
+          {docs.length === 0 ? (
+            <div className="space-y-3">
+              {['Dr. A', 'Dr. B', 'Dr. C'].map((name) => (
+                <div
+                  key={name}
+                  className="p-4 rounded-2xl bg-white border border-purple-100 shadow-sm flex items-start justify-between gap-3"
+                >
+                  <div className="space-y-0.5">
+                    <p className="text-base font-extrabold text-[#3E1C71]">{name}</p>
+                    <p className="text-xs font-bold text-[#240E47]">Psychiatrist</p>
+                    <p className="text-xs text-gray-600">Mental Health Specialist</p>
+                    <p className="text-xs text-gray-500">Sample Profile</p>
+                    <p className="text-xs font-bold text-[#4A2574] pt-0.5">Consultation available</p>
+                  </div>
+                  <span className="px-3 py-1.5 rounded-xl bg-purple-100 text-[11px] font-bold text-[#4A2574] shrink-0">
+                    Sample
+                  </span>
+                </div>
+              ))}
+            </div>
           ) : (
             docs.map((doc) => (
-              <div key={doc.id} className="p-3.5 rounded-2xl bg-purple-50/70 border border-purple-100 flex items-center justify-between gap-3">
+              <div key={doc.id} className="p-3.5 rounded-2xl bg-white border border-purple-100 flex items-center justify-between gap-3">
                 <div>
                   <p className="text-sm font-bold text-[#240E47]">{doc.full_name}</p>
                   <p className="text-[11px] text-gray-500">{doc.qualifications}</p>

@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  User,
   X,
 } from 'lucide-react';
 import { apiFetch, ApiError } from '../../lib/api';
@@ -36,7 +37,47 @@ interface Psychiatrist {
   consultation_mode: string;
   fee_bdt: number;
   bio: string;
+  isSample?: boolean;
 }
+
+const SAMPLE_SPECIALISTS: Psychiatrist[] = [
+  {
+    id: 'sample_dr_a',
+    full_name: 'Dr. A',
+    specialization: 'Psychiatrist',
+    qualifications: 'Mental Health Specialist',
+    workplace: 'Sample Profile',
+    years_experience: 0,
+    consultation_mode: 'Consultation available',
+    fee_bdt: 1200,
+    bio: 'Demo only. This sample profile demonstrates the consultation booking experience and does not represent a real doctor.',
+    isSample: true,
+  },
+  {
+    id: 'sample_dr_b',
+    full_name: 'Dr. B',
+    specialization: 'Psychiatrist',
+    qualifications: 'Mental Health Specialist',
+    workplace: 'Sample Profile',
+    years_experience: 0,
+    consultation_mode: 'Consultation available',
+    fee_bdt: 1200,
+    bio: 'Demo only. This sample profile demonstrates the consultation booking experience and does not represent a real doctor.',
+    isSample: true,
+  },
+  {
+    id: 'sample_dr_c',
+    full_name: 'Dr. C',
+    specialization: 'Psychiatrist',
+    qualifications: 'Mental Health Specialist',
+    workplace: 'Sample Profile',
+    years_experience: 0,
+    consultation_mode: 'Consultation available',
+    fee_bdt: 1200,
+    bio: 'Demo only. This sample profile demonstrates the consultation booking experience and does not represent a real doctor.',
+    isSample: true,
+  },
+];
 
 interface AppointmentItem {
   id: string;
@@ -122,6 +163,12 @@ export const MotherSupportPage: React.FC = () => {
 
   const createBookingRequest = async () => {
     if (!bookingDoc) return;
+    if (bookingDoc.isSample) {
+      setBookingError('');
+      setPendingAptId('sample_preview');
+      setBookingStep('payment');
+      return;
+    }
     setBusy(true);
     setBookingError('');
     try {
@@ -143,6 +190,14 @@ export const MotherSupportPage: React.FC = () => {
 
   const confirmAndPay = async () => {
     if (!pendingAptId) return;
+    if (bookingDoc?.isSample) {
+      if (!termsAccepted) {
+        setBookingError('Please accept the consultation terms to preview booking confirmation.');
+        return;
+      }
+      setBookingStep('confirmed');
+      return;
+    }
     setBusy(true);
     setBookingError('');
     try {
@@ -282,39 +337,76 @@ export const MotherSupportPage: React.FC = () => {
             )}
           </p>
 
-          <div className="space-y-3">
-            {psychiatrists.map((doc, idx) => (
-              <div
-                key={doc.id}
-                className="rounded-2xl bg-white border border-purple-100 p-3.5 shadow-sm flex items-center gap-3"
-              >
+          {/* Available Specialists section matching Figma */}
+          <div className="rounded-3xl bg-[#F3E9FC]/85 border border-purple-200/80 p-4 sm:p-5 space-y-3.5">
+            <div className="space-y-1">
+              <h3 className="font-sans text-lg font-extrabold text-[#3E1C71]">
+                {t(lang, 'Available Specialists', 'উপলব্ধ বিশেষজ্ঞগণ')}
+              </h3>
+              <p className="text-xs text-gray-700 leading-relaxed">
+                {t(
+                  lang,
+                  'Connect with qualified professionals who can support your mental health and well-being.',
+                  'আপনার মানসিক স্বাস্থ্য ও সুস্থতায় সহায়তা করতে সক্ষম যোগ্য বিশেষজ্ঞদের সাথে যুক্ত হোন।'
+                )}
+              </p>
+              {psychiatrists.length === 0 && (
+                <p className="text-xs font-medium text-[#5E2B97]">
+                  {t(
+                    lang,
+                    'Demo only. These profiles do not represent real doctors.',
+                    'শুধুমাত্র ডেমোর জন্য। এই প্রোফাইলগুলো বাস্তব চিকিৎসক নন।'
+                  )}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-3">
+              {(psychiatrists.length > 0 ? psychiatrists : SAMPLE_SPECIALISTS).map((doc, idx) => (
                 <div
-                  className={`w-12 h-12 rounded-full bg-gradient-to-br ${AVATAR_GRADIENTS[idx % 3]} text-white font-bold text-sm flex items-center justify-center shrink-0`}
+                  key={doc.id}
+                  className="rounded-2xl bg-white border border-purple-100 p-4 shadow-sm flex items-start justify-between gap-3"
                 >
-                  {initials(doc.full_name)}
+                  <div className="flex items-start gap-3 min-w-0">
+                    {doc.isSample ? (
+                      <div className="w-11 h-11 rounded-full bg-[#EDE2FA] text-[#5E2B97] flex items-center justify-center shrink-0">
+                        <User className="w-5 h-5" />
+                      </div>
+                    ) : (
+                      <div
+                        className={`w-12 h-12 rounded-full bg-gradient-to-br ${AVATAR_GRADIENTS[idx % 3]} text-white font-bold text-sm flex items-center justify-center shrink-0`}
+                      >
+                        {initials(doc.full_name)}
+                      </div>
+                    )}
+                    <div className="min-w-0 space-y-0.5">
+                      {!doc.isSample && (
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-purple-500">
+                          {t(lang, 'VERIFIED PROFESSIONAL', 'যাচাইকৃত বিশেষজ্ঞ')} · ৳{doc.fee_bdt}
+                        </p>
+                      )}
+                      <p className="font-extrabold text-base text-[#3E1C71] truncate">{doc.full_name}</p>
+                      <p className="text-xs font-bold text-[#240E47]">{doc.specialization}</p>
+                      <p className="text-xs text-gray-600">{doc.qualifications}</p>
+                      {doc.isSample && <p className="text-xs text-gray-500">Sample Profile</p>}
+                      <p className="text-xs font-bold text-[#4A2574] pt-0.5">{doc.consultation_mode}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBookingDoc(doc);
+                      setBookingStep('details');
+                      setTermsAccepted(false);
+                      setBookingError('');
+                    }}
+                    className="px-5 py-2.5 rounded-xl bg-[#4B1D84] hover:bg-[#3E1C71] text-white text-xs font-bold shrink-0 transition shadow-sm"
+                  >
+                    {t(lang, 'Book', 'বুক করুন')}
+                  </button>
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-purple-500">
-                    {t(lang, 'VERIFIED PROFESSIONAL', 'যাচাইকৃত বিশেষজ্ঞ')} · ৳{doc.fee_bdt}
-                  </p>
-                  <p className="font-bold text-sm text-[#240E47] truncate">{doc.full_name}</p>
-                  <p className="text-[11px] text-gray-500 truncate">{doc.qualifications}</p>
-                  <p className="text-[11px] font-semibold text-[#3E1C71]">{doc.consultation_mode}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBookingDoc(doc);
-                    setBookingStep('details');
-                    setTermsAccepted(false);
-                    setBookingError('');
-                  }}
-                  className="px-4 py-2 rounded-xl bg-[#6B3FA0] hover:bg-[#5E2B97] text-white text-xs font-bold shrink-0 transition"
-                >
-                  {t(lang, 'Book', 'বুক করুন')}
-                </button>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
 
           <div className="p-3 rounded-2xl bg-purple-50/80 border border-purple-100 text-[11px] text-gray-600 leading-relaxed">
@@ -512,7 +604,11 @@ export const MotherSupportPage: React.FC = () => {
                   onClick={confirmAndPay}
                   className="w-full mj-btn-primary py-3 rounded-2xl text-sm font-bold"
                 >
-                  {busy ? 'Verifying payment...' : `Pay ৳${bookingDoc.fee_bdt} & Notify Doctor`}
+                  {bookingDoc.isSample
+                    ? 'Confirm Demo Booking Preview (No Charge)'
+                    : busy
+                    ? 'Verifying payment...'
+                    : `Pay ৳${bookingDoc.fee_bdt} & Notify Doctor`}
                 </button>
               </div>
             )}
@@ -520,9 +616,13 @@ export const MotherSupportPage: React.FC = () => {
             {bookingStep === 'confirmed' && (
               <div className="text-center py-4 space-y-3">
                 <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
-                <h4 className="font-bold text-lg text-[#240E47]">Consultation Confirmed!</h4>
+                <h4 className="font-bold text-lg text-[#240E47]">
+                  {bookingDoc.isSample ? 'Demo Booking Preview Confirmed' : 'Consultation Confirmed!'}
+                </h4>
                 <p className="text-xs text-gray-600">
-                  Your payment is verified and {bookingDoc.full_name} has now been notified in the Doctor Portal.
+                  {bookingDoc.isSample
+                    ? `Demo only. ${bookingDoc.full_name} is a sample profile and does not represent a real doctor — no payment was charged. Real verified doctors will appear here once approved.`
+                    : `Your payment is verified and ${bookingDoc.full_name} has now been notified in the Doctor Portal.`}
                 </p>
                 <button
                   type="button"
