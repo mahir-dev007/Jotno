@@ -14,7 +14,6 @@ import {
   User,
 } from 'lucide-react';
 import { apiFetch, ApiError } from '../lib/api';
-import { syncSupabaseSignIn, syncSupabaseSignUp } from '../lib/syncStore';
 import { type DoctorProfile, useApp, type UserProfile } from '../context/AppContext';
 import { t } from '../i18n/translations';
 import {
@@ -400,23 +399,8 @@ export const RegisterPage: React.FC = () => {
         user: res.user,
         hasCompletedScreening: !res.needsInitialScreening,
       });
-      syncSupabaseSignUp({
-        email: form.email,
-        password: form.password,
-        fullName: form.fullName,
-        role: accountRole,
-        phone: form.phone,
-        bloodType: form.bloodType,
-        address: form.address,
-        dob: form.dob,
-      }).catch(() => {});
-      if (accountRole === 'mother') {
-        // Part 1: Do not force the mother to complete the questionnaire during registration;
-        // let her access her dashboard directly and start screening whenever she feels ready.
-        navigate('/mother/home');
-      } else {
-        navigate('/father/dashboard');
-      }
+      // Immediately collect the 4 required clinician-recommended consents after account creation
+      navigate('/consent');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Registration failed.');
     } finally {
@@ -439,34 +423,6 @@ export const RegisterPage: React.FC = () => {
               ? t(lang, 'Mother Account — Safe, personalized maternal support.', 'মা অ্যাকাউন্ট — নিরাপদ ও ব্যক্তিগত মানসিক সহায়তা।')
               : t(lang, 'Father Account — Learn and support your partner with care.', 'বাবা অ্যাকাউন্ট — শিখুন এবং যত্নের সাথে পাশে থাকুন।')}
           </p>
-        </div>
-
-        {/* Google button UI */}
-        <button
-          type="button"
-          onClick={() =>
-            setError(
-              t(
-                lang,
-                'Google Sign-In is ready for OAuth configuration. Please complete the quick email form below for local registration.',
-                'গুগল সাইন-ইন ওঅথ কনফিগারেশনের জন্য প্রস্তুত। এখন নিচের ফর্ম দিয়ে নিবন্ধন সম্পন্ন করুন।'
-              )
-            )
-          }
-          className="w-full py-3 px-4 rounded-2xl bg-white shadow-sm border border-purple-100 flex items-center justify-center gap-2.5 text-sm font-semibold text-gray-700 hover:bg-purple-50/50 transition"
-        >
-          <span className="font-extrabold text-base bg-gradient-to-r from-blue-500 via-red-500 to-amber-500 bg-clip-text text-transparent">
-            G
-          </span>
-          {t(lang, 'Continue with Google', 'গুগল দিয়ে এগিয়ে যান')}
-        </button>
-
-        <div className="flex items-center gap-3 my-4">
-          <div className="h-px flex-1 bg-purple-200/80" />
-          <span className="text-[11px] text-purple-700/70 bg-purple-100/70 px-2.5 py-0.5 rounded-full">
-            {t(lang, 'or register with email', 'অথবা ইমেইল দিয়ে নিবন্ধন করুন')}
-          </span>
-          <div className="h-px flex-1 bg-purple-200/80" />
         </div>
 
         <form onSubmit={handleSubmit} className="mj-card rounded-3xl p-5 sm:p-7 space-y-4">
@@ -734,15 +690,15 @@ export const LoginPage: React.FC = () => {
         user: UserProfile;
         doctorProfile?: DoctorProfile | null;
         hasCompletedScreening?: boolean;
+        hasCompletedConsents?: boolean;
       }>('/api/auth/login', {
         method: 'POST',
         body: JSON.stringify({ identifier, password }),
       });
       setSession(res);
-      if (res.user.email) {
-        syncSupabaseSignIn(res.user.email, password).catch(() => {});
-      }
-      if (res.user.role === 'mother') {
+      if (res.user.role !== 'admin' && res.hasCompletedConsents === false) {
+        navigate('/consent');
+      } else if (res.user.role === 'mother') {
         navigate('/mother/home');
       } else if (res.user.role === 'father') {
         navigate('/father/dashboard');

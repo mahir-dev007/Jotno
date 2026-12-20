@@ -104,31 +104,6 @@ export const DoctorRegisterPage: React.FC = () => {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const fillSample = () => {
-    const uniq = Math.floor(100 + Math.random() * 900);
-    setForm({
-      fullName: `Dr. Tahmina Akter`,
-      email: `dr.tahmina.${uniq}@matrijotno.app`,
-      phone: '+8801715000888',
-      specialization: 'Psychiatrist',
-      isBmdcRegistered: true,
-      registrationNumber: `BMDC-A-6${uniq}2`,
-      yearsExperience: '6',
-      workplace: 'Dhaka Medical College Hospital',
-      qualifications: 'MBBS, FCPS (Psychiatry)',
-      password: 'JotnoDemo24!',
-      confirmPassword: 'JotnoDemo24!',
-    });
-    setDocs({
-      bmdc: 'sample-bmdc.pdf',
-      degree: 'sample-degree.pdf',
-      additional: '',
-      workplaceId: 'sample-workplace-id.pdf',
-    });
-    setConfirmed(true);
-    setAcceptedAgreement(true);
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -137,7 +112,7 @@ export const DoctorRegisterPage: React.FC = () => {
       return;
     }
     if (!acceptedAgreement) {
-      setError('Please read and accept the Jotno User Agreement, Strict Privacy Commitment & Independent Clinician Terms.');
+      setError('Please read and accept the Matri-Jotno User Policy & Privacy Policy.');
       return;
     }
     setSubmitting(true);
@@ -164,7 +139,7 @@ export const DoctorRegisterPage: React.FC = () => {
       });
 
       setSession({ token: res.token, user: res.user, doctorProfile: res.doctorProfile });
-      navigate('/doctor/submitted');
+      navigate('/consent');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Doctor registration failed.');
     } finally {
@@ -181,14 +156,6 @@ export const DoctorRegisterPage: React.FC = () => {
             Please provide your professional information to join Matri-Jotno.
           </p>
         </div>
-
-        <button
-          type="button"
-          onClick={fillSample}
-          className="w-full py-2.5 rounded-full bg-white border border-purple-300 text-xs font-bold text-[#4A2574] hover:bg-purple-50"
-        >
-          Fill with Sample Details
-        </button>
 
         {error && (
           <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
@@ -576,7 +543,7 @@ export const DoctorUnderReviewPage: React.FC = () => {
 export const DoctorLoginPage: React.FC = () => {
   const navigate = useNavigate();
   const { setSession } = useApp();
-  const [email, setEmail] = useState('jotno.doctor.demo@gmail.com');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState('');
@@ -591,12 +558,15 @@ export const DoctorLoginPage: React.FC = () => {
         token: string;
         user: UserProfile;
         doctorProfile?: DoctorProfile | null;
+        hasCompletedConsents?: boolean;
       }>('/api/auth/login', {
         method: 'POST',
         body: JSON.stringify({ identifier: email, password, expectedRole: 'doctor' }),
       });
       setSession(res);
-      if (res.doctorProfile?.verification_status === 'approved') {
+      if (res.hasCompletedConsents === false) {
+        navigate('/consent');
+      } else if (res.doctorProfile?.verification_status === 'approved') {
         navigate('/doctor/dashboard');
       } else {
         navigate('/doctor/under-review');
@@ -656,34 +626,6 @@ export const DoctorLoginPage: React.FC = () => {
                 className="px-4 rounded-xl border border-purple-200 text-xs font-bold text-[#3E1C71]"
               >
                 {showPass ? 'Hide' : 'Show'}
-              </button>
-            </div>
-          </div>
-
-          <div className="p-3 rounded-2xl bg-purple-50 text-[11px] text-gray-600 space-y-1">
-            <p>
-              Demo password: <strong className="text-[#240E47]">JotnoDemo24!</strong>
-            </p>
-            <div className="flex gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail('dr.ayesha@matrijotno.app');
-                  setPassword('JotnoDemo24!');
-                }}
-                className="px-2.5 py-1 rounded-full bg-white border border-purple-200 font-bold text-[#5E2B97]"
-              >
-                Verified Doctor
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail('jotno.doctor.demo@gmail.com');
-                  setPassword('JotnoDemo24!');
-                }}
-                className="px-2.5 py-1 rounded-full bg-white border border-purple-200 font-bold text-amber-700"
-              >
-                Pending Doctor
               </button>
             </div>
           </div>

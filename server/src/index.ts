@@ -40,17 +40,17 @@ app.get('/api/health', async (_req, res) => {
 
 app.get('/api/app/version', (_req, res) => {
   res.json({
-    latestVersion: process.env.APP_LATEST_VERSION || '1.4.0',
-    versionCode: Number(process.env.APP_VERSION_CODE || 5),
+    latestVersion: process.env.APP_LATEST_VERSION || '1.5.0',
+    versionCode: Number(process.env.APP_VERSION_CODE || 6),
     apkUrl:
       process.env.APP_APK_URL ||
       'https://github.com/mahir-dev007/Jotno/releases/latest/download/Jotno-Android.apk',
     releasePageUrl: 'https://github.com/mahir-dev007/Jotno/releases/latest',
     releaseNotesEn:
-      'v1.4.0: Complete one-question-at-a-time PHQ-9 + Sections A-G (Q1-Q30) screening with auto-save/resume, 4-state dashboard card, Review & Edit screen, immediate Q9 safety alert, full Doctor Portal Q1-Q30 view, and official 19-section Privacy Policy & 23-section User Policy.',
+      'v1.5.0: Adds clinician-recommended 4-Consent Required Acknowledgements screen after account creation, removes all sample/demo dummy buttons and test data, stops bounced auth emails, and includes full PHQ-9 + Q1-Q30 screening & verbatim Privacy/User Policies.',
     releaseNotesBn:
-      'v1.4.0: এক প্রশ্ন করে ৩০টি প্রশ্নের সম্পূর্ণ PHQ-9 ও বিভাগ ক-ছ স্ক্রিনিং, স্বয়ংক্রিয় সংরক্ষণ ও রিজিউম, ৪-অবস্থার ড্যাশবোর্ড কার্ড, পর্যালোচনা ও সম্পাদনা স্ক্রিন, তাৎক্ষণিক Q9 নিরাপত্তা সতর্কতা, ডক্টর পোর্টালে পূর্ণ Q1-Q30 প্রতিবেদন এবং সম্পূর্ণ গোপনীয়তা ও ব্যবহারকারী নীতিমালা।',
-    updatedAt: '2026-12-20',
+      'v1.5.0: অ্যাকাউন্ট তৈরির পর চিকিৎসক-প্রস্তাবিত ৪টি প্রয়োজনীয় সম্মতি স্ক্রিন যুক্ত হয়েছে, সব ডামি/স্যাম্পল বাটন ও টেস্ট ডেটা সরানো হয়েছে এবং সম্পূর্ণ PHQ-9 + Q1-Q30 স্ক্রিনিং ও গোপনীয়তা/ব্যবহারকারী নীতিমালা রয়েছে।',
+    updatedAt: '2026-12-21',
   });
 });
 

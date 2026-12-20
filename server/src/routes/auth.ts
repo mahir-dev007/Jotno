@@ -90,7 +90,7 @@ router.post(
     }
     if (acceptedUserAgreement !== true) {
       res.status(400).json({
-        error: 'You must read and accept the Jotno User Agreement and Privacy Commitment before creating an account.',
+        error: 'You must read and accept the Matri-Jotno User Policy and Privacy Policy before creating an account.',
       });
       return;
     }
@@ -115,7 +115,6 @@ router.post(
       res.status(400).json({ error: 'Password and confirmation do not match.' });
       return;
     }
-
     const normalizedEmail = String(email).trim().toLowerCase();
     const existing = await dbGet('SELECT id FROM users WHERE lower(email) = ?', normalizedEmail);
     if (existing) {
@@ -362,11 +361,20 @@ router.post(
       hasCompletedScreening = Boolean(scr);
     }
 
+    const consent4 =
+      role === 'admin'
+        ? { id: 'admin' }
+        : await dbGet(
+            "SELECT id FROM user_consents WHERE user_id = ? AND policy_version = '1.0-MJ-4C' LIMIT 1",
+            userId
+          );
+
     res.json({
       token,
       user: sanitizeUser(user),
       doctorProfile,
       hasCompletedScreening,
+      hasCompletedConsents: Boolean(consent4),
     });
   })
 );
@@ -437,6 +445,40 @@ router.post(
     logAccess(row.user_id, null, 'PASSWORD_RESET_COMPLETE', 'auth', row.user_id);
 
     res.json({ message: 'Your password has been updated securely. You can now log in.' });
+  })
+);
+
+// POST /api/auth/consents (Doctor-recommended 4 Required Acknowledgements after account creation)
+router.post(
+  '/consents',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const userId = req.user!.userId;
+    const role = req.user!.role;
+    const { consent1, consent2, consent3, consent4, policyVersion } = req.body || {};
+
+    if (!consent1 || !consent2 || !consent3 || !consent4) {
+      res.status(400).json({
+        error: 'All 4 required consents (Voluntary Submission, Accuracy, Privacy Awareness, and Data Usage) must be acknowledged.',
+      });
+      return;
+    }
+
+    const version = typeof policyVersion === 'string' && policyVersion.trim() ? policyVersion.trim() : '1.0-MJ-4C';
+    await dbRun(
+      `INSERT INTO user_consents (id, user_id, policy_version, accepted_non_diagnostic, accepted_privacy)
+       VALUES (?, ?, ?, 1, 1)`,
+      generateId('cns'),
+      userId,
+      version
+    );
+    logAccess(userId, role, 'ACCEPT_REQUIRED_CONSENTS', 'policy', version);
+
+    res.status(201).json({
+      ok: true,
+      policyVersion: version,
+      hasCompletedConsents: true,
+    });
   })
 );
 

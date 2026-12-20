@@ -75,45 +75,20 @@ export async function syncSupabaseSignUp(params: {
   address?: string;
   dob?: string;
 }): Promise<void> {
-  if (!supabase || !isSupabaseConfigured) return;
-  try {
-    const { data, error } = await supabase.auth.signUp({
-      email: params.email,
-      password: params.password,
-      options: {
-        data: {
-          full_name: params.fullName,
-          role: params.role,
-          phone: params.phone || '',
-          blood_type: params.bloodType || '',
-          address: params.address || '',
-          dob: params.dob || '',
-        },
-      },
-    });
-    if (!error && data.user) {
-      await syncProfileToSupabase({
-        full_name: params.fullName,
-        role: params.role,
-        phone: params.phone,
-        blood_type: params.bloodType,
-        address: params.address,
-        dob: params.dob,
-      });
-    }
-  } catch {
-    // Graceful fallback: local/Express auth remains active
-  }
+  // All accounts and data persist directly in Supabase PostgreSQL (jotno.*) via Express API.
+  // Avoid triggering Supabase Auth transactional emails to prevent bounce restrictions.
+  writeLocalCache('profile', {
+    full_name: params.fullName,
+    role: params.role,
+    phone: params.phone || '',
+    blood_type: params.bloodType || '',
+    address: params.address || '',
+    dob: params.dob || '',
+  });
 }
 
-export async function syncSupabaseSignIn(email: string, password: string): Promise<void> {
-  if (!supabase || !isSupabaseConfigured) return;
-  try {
-    await supabase.auth.signInWithPassword({ email, password });
-    await flushPendingSyncQueue();
-  } catch {
-    // Graceful fallback
-  }
+export async function syncSupabaseSignIn(_email: string, _password: string): Promise<void> {
+  // Session & data persistence are handled directly by the Express API backed by Supabase PostgreSQL.
 }
 
 export async function syncSupabaseSignOut(): Promise<void> {
