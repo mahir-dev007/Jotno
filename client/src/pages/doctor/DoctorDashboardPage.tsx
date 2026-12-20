@@ -23,6 +23,7 @@ import { LotusLogo } from '../../components/Artwork';
 import { LanguageToggle, ThemeToggle } from '../../components/MobileShell';
 import { ProfileAvatarUploader } from '../../components/ProfileAvatarUploader';
 import { AppUpdateCard } from '../../components/AppUpdateChecker';
+import { ALL_SCREENING_QUESTIONS, PHQ9_OPTIONS, PHQ9_QUESTIONS } from '../../data/screeningQuiz';
 
 interface DashboardData {
   stats: {
@@ -79,6 +80,7 @@ interface PatientFolder {
     bipolarFlag?: boolean;
     unsafeFlag?: boolean;
     functionalDifficulty?: string | null;
+    phq9Answers?: number[];
     sections?: Record<string, unknown>;
     completed_at: string;
   } | null;
@@ -477,13 +479,27 @@ export const DoctorDashboardPage: React.FC = () => {
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                        <div className="p-3.5 rounded-2xl bg-purple-50/80 border border-purple-100 text-xs sm:col-span-2">
-                          <p className="font-bold text-[#3E1C71]">Authorized PHQ-9 & Maternal Mental Health Screening</p>
+                        <div className="p-4 rounded-2xl bg-purple-50/80 border border-purple-100 text-xs sm:col-span-2 space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="font-bold text-[#3E1C71]">
+                              Authorized Maternal Mental Health Screening Record (PHQ-9 + Sections B–G)
+                            </p>
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                selectedFolder.screening
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-gray-100 text-gray-600'
+                              }`}
+                            >
+                              Status: {selectedFolder.screening ? 'Completed' : 'Not Completed / Not Shared'}
+                            </span>
+                          </div>
+
                           {selectedFolder.screening ? (
-                            <div className="mt-1.5 space-y-2 text-gray-700">
+                            <div className="space-y-2.5 text-gray-700">
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="px-2.5 py-1 rounded-full bg-white border border-purple-200 font-bold text-[#240E47]">
-                                  PHQ-9 Score: {selectedFolder.screening.phq9Score ?? selectedFolder.screening.internal_score} / 27
+                                  PHQ-9 Total Score: {selectedFolder.screening.phq9Score ?? selectedFolder.screening.internal_score} / 27
                                 </span>
                                 {selectedFolder.screening.severity && (
                                   <span className="px-2.5 py-1 rounded-full bg-purple-100 text-[#4A2574] font-bold capitalize">
@@ -492,7 +508,12 @@ export const DoctorDashboardPage: React.FC = () => {
                                 )}
                                 {selectedFolder.screening.functionalDifficulty && (
                                   <span className="px-2.5 py-1 rounded-full bg-white border border-purple-200 text-gray-700 font-semibold">
-                                    Functional Difficulty: {selectedFolder.screening.functionalDifficulty}
+                                    Q10 Functional Difficulty: {selectedFolder.screening.functionalDifficulty}
+                                  </span>
+                                )}
+                                {selectedFolder.screening.completed_at && (
+                                  <span className="px-2.5 py-1 rounded-full bg-white border border-purple-100 text-gray-600">
+                                    Completed: {new Date(selectedFolder.screening.completed_at).toLocaleDateString()}
                                   </span>
                                 )}
                               </div>
@@ -500,57 +521,130 @@ export const DoctorDashboardPage: React.FC = () => {
                               <div className="flex flex-wrap gap-1.5">
                                 {(selectedFolder.screening.self_harm_flag === 1 || selectedFolder.screening.selfHarmFlag) && (
                                   <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 border border-rose-200 font-bold">
-                                    ⚠ Q9 Self-Harm / Safety Flag Raised
+                                    ⚠ Q9 Safety Flag: Thoughts of self-harm / being better off dead reported
                                   </span>
                                 )}
                                 {selectedFolder.screening.bipolarFlag && (
                                   <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-200 font-bold">
-                                    ⚠ Q15 Elevated/Irritable Mood — Further Assessment Advised
+                                    ⚠ Q15 Further-Assessment Flag: Elevated/irritable mood or reduced sleep reported
                                   </span>
                                 )}
                                 {selectedFolder.screening.unsafeFlag && (
                                   <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 border border-rose-200 font-bold">
-                                    ⚠ Q25 Domestic Violence / Feeling Unsafe Reported
+                                    ⚠ Q25 Safety Flag: Domestic violence or feeling unsafe reported
                                   </span>
                                 )}
                               </div>
 
-                              {selectedFolder.screening.sections && Object.keys(selectedFolder.screening.sections).length > 0 && (
-                                <details className="mt-1 rounded-xl bg-white/80 border border-purple-100 p-2.5">
-                                  <summary className="cursor-pointer font-bold text-[#5E2B97] text-[11px]">
-                                    View Sections C–G Clinical Intake Responses
-                                  </summary>
-                                  <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-gray-700">
-                                    {Object.entries(selectedFolder.screening.sections)
-                                      .filter(([, v]) => {
-                                        if (v === null || v === undefined || v === '') return false;
-                                        if (Array.isArray(v) && v.length === 0) return false;
-                                        if (typeof v === 'object' && !Array.isArray(v)) {
-                                          return Object.values(v as Record<string, unknown>).some((x) => Boolean(x));
-                                        }
-                                        return true;
-                                      })
-                                      .map(([k, v]) => (
-                                        <div key={k} className="p-2 rounded-lg bg-purple-50/50 border border-purple-100/80">
-                                          <span className="font-bold uppercase text-[#4A2574]">{k}: </span>
-                                          <span>
-                                            {Array.isArray(v)
-                                              ? v.join(', ')
-                                              : typeof v === 'object'
-                                              ? Object.entries(v as Record<string, string>)
-                                                  .filter(([, val]) => Boolean(val))
-                                                  .map(([mk, mv]) => `${mk}: ${mv}`)
-                                                  .join(' · ')
-                                              : String(v)}
-                                          </span>
-                                        </div>
-                                      ))}
-                                  </div>
-                                </details>
-                              )}
+                              {/* Individual PHQ-9 (Q1–Q9) Answers */}
+                              {Array.isArray(selectedFolder.screening.phq9Answers) &&
+                                selectedFolder.screening.phq9Answers.length === 9 && (
+                                  <details className="rounded-xl bg-white/90 border border-purple-100 p-3">
+                                    <summary className="cursor-pointer font-bold text-[#5E2B97] text-[11px]">
+                                      View Individual Section A (PHQ-9 · Q1–Q9) Responses
+                                    </summary>
+                                    <div className="mt-2 space-y-1.5 text-[11px]">
+                                      {PHQ9_QUESTIONS.map((q, idx) => {
+                                        const val = selectedFolder.screening!.phq9Answers![idx];
+                                        const opt = PHQ9_OPTIONS.find((o) => o.value === val);
+                                        return (
+                                          <div
+                                            key={q.id}
+                                            className={`p-2 rounded-lg border flex items-start justify-between gap-2 ${
+                                              q.isSafetyQuestion && val > 0
+                                                ? 'bg-rose-50 border-rose-200 text-rose-900'
+                                                : 'bg-purple-50/40 border-purple-100/80'
+                                            }`}
+                                          >
+                                            <span>
+                                              <strong>{q.num}.</strong> {q.en}
+                                            </span>
+                                            <span className="font-bold text-[#4A2574] shrink-0">
+                                              {opt ? opt.labelEn : String(val)}
+                                            </span>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  </details>
+                                )}
+
+                              {/* Full Sections C–G (Q11–Q30) Answers organized by clinical domain */}
+                              {selectedFolder.screening.sections &&
+                                Object.keys(selectedFolder.screening.sections).length > 0 && (
+                                  <details className="rounded-xl bg-white/90 border border-purple-100 p-3">
+                                    <summary className="cursor-pointer font-bold text-[#5E2B97] text-[11px]">
+                                      View Full Sections C–G Clinical Intake Responses (Q11–Q30)
+                                    </summary>
+                                    <div className="mt-2 space-y-2.5 text-[11px]">
+                                      {(
+                                        [
+                                          ['C', 'Section C: Previous Mental Health History (Q11–Q15)'],
+                                          ['D', 'Section D: Substance-Use History (Q16–Q20)'],
+                                          ['E', 'Section E: Medication & Medical History (Q21–Q24)'],
+                                          ['F', 'Section F: Environmental & Psychosocial Circumstances (Q25–Q27)'],
+                                          ['G', 'Section G: Postpartum Information (Q28–Q30)'],
+                                        ] as const
+                                      ).map(([secId, secTitle]) => {
+                                        const secObj = selectedFolder.screening!.sections!;
+                                        const secQs = ALL_SCREENING_QUESTIONS.filter((q) => q.section === secId);
+                                        return (
+                                          <div key={secId} className="space-y-1">
+                                            <p className="font-bold text-[#3E1C71]">{secTitle}</p>
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                              {secQs.map((q) => {
+                                                const raw = secObj[q.id];
+                                                if (
+                                                  raw === null ||
+                                                  raw === undefined ||
+                                                  raw === '' ||
+                                                  (Array.isArray(raw) && raw.length === 0)
+                                                ) {
+                                                  return null;
+                                                }
+                                                let display = Array.isArray(raw) ? raw.join(', ') : String(raw);
+                                                if (q.id === 'q21' && secObj.q21Details && typeof secObj.q21Details === 'object') {
+                                                  const d = secObj.q21Details as Record<string, string>;
+                                                  const extra = [
+                                                    d.name && `Name: ${d.name}`,
+                                                    d.dosage && `Dosage: ${d.dosage}`,
+                                                    d.reason && `Reason: ${d.reason}`,
+                                                    d.startedWhen && `Started: ${d.startedWhen}`,
+                                                  ].filter(Boolean);
+                                                  if (extra.length) display += ` (${extra.join(' · ')})`;
+                                                }
+                                                if (q.id === 'q24' && secObj.q24Specify) {
+                                                  display += ` — ${String(secObj.q24Specify)}`;
+                                                }
+                                                if (q.id === 'q27' && secObj.q27Details) {
+                                                  display += ` — "${String(secObj.q27Details)}"`;
+                                                }
+                                                return (
+                                                  <div
+                                                    key={q.id}
+                                                    className="p-2 rounded-lg bg-purple-50/50 border border-purple-100/80"
+                                                  >
+                                                    <p className="font-bold text-[#4A2574]">
+                                                      {q.num}. {q.en}
+                                                    </p>
+                                                    <p className="text-gray-800 mt-0.5">{display}</p>
+                                                  </div>
+                                                );
+                                              })}
+                                            </div>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  </details>
+                                )}
+
+                              <p className="text-[10px] italic text-gray-500">
+                                Clinical Note: Screening results are preliminary symptom indicators only and must be interpreted by a qualified healthcare professional before assigning any diagnosis or treatment.
+                              </p>
                             </div>
                           ) : (
-                            <p className="text-gray-500 mt-1">Not shared or not completed.</p>
+                            <p className="text-gray-500">Not shared or not completed.</p>
                           )}
                         </div>
 

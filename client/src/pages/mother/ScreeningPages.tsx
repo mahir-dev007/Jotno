@@ -4,17 +4,19 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  Calendar,
   Check,
   CheckCircle2,
   ClipboardList,
+  Edit3,
+  Eye,
   Heart,
   Info,
   MessageCircle,
+  PauseCircle,
   PhoneCall,
-  RotateCcw,
   ShieldAlert,
   ShieldCheck,
-  SkipForward,
   Users,
 } from 'lucide-react';
 import { apiFetch, ApiError } from '../../lib/api';
@@ -22,26 +24,33 @@ import { syncScreeningToSupabase } from '../../lib/syncStore';
 import { useApp } from '../../context/AppContext';
 import { t } from '../../i18n/translations';
 import {
+  ALL_SCREENING_QUESTIONS,
   computePhq9Severity,
   getPhq9SeverityMeta,
   PHQ9_OPTIONS,
-  PHQ9_QUESTIONS,
   type Phq9Severity,
-  type QuizQuestion,
   SCREENING_SECTIONS_META,
   type ScreeningSectionsData,
-  SECTION_B_TO_G_QUESTIONS,
+  type UnifiedScreeningQuestion,
 } from '../../data/screeningQuiz';
 import { MotherBabyIllustration } from '../../components/Artwork';
 import { MobileShell } from '../../components/MobileShell';
 
-export function getScreeningSkipKey(userId?: string | null): string {
-  return `mj_screening_skipped_${userId || 'guest'}`;
+export type ScreeningStatus = 'not_started' | 'in_progress' | 'skipped' | 'completed';
+
+export interface ScreeningDraft {
+  currentIndex: number;
+  phq9Answers: Array<number | null>;
+  sections: ScreeningSectionsData;
+  updatedAt: string;
 }
+
+const SKIP_KEY = (userId?: string | null) => `mj_screening_skipped_${userId || 'guest'}`;
+const DRAFT_KEY = (userId?: string | null) => `mj_screening_draft_v2_${userId || 'guest'}`;
 
 export function markScreeningSkipped(userId?: string | null): void {
   try {
-    localStorage.setItem(getScreeningSkipKey(userId), '1');
+    localStorage.setItem(SKIP_KEY(userId), '1');
   } catch {
     // ignore storage errors
   }
@@ -49,7 +58,7 @@ export function markScreeningSkipped(userId?: string | null): void {
 
 export function clearScreeningSkipped(userId?: string | null): void {
   try {
-    localStorage.removeItem(getScreeningSkipKey(userId));
+    localStorage.removeItem(SKIP_KEY(userId));
   } catch {
     // ignore storage errors
   }
@@ -57,159 +66,250 @@ export function clearScreeningSkipped(userId?: string | null): void {
 
 export function hasSkippedScreening(userId?: string | null): boolean {
   try {
-    return localStorage.getItem(getScreeningSkipKey(userId)) === '1';
+    return localStorage.getItem(SKIP_KEY(userId)) === '1';
   } catch {
     return false;
   }
 }
 
+export function readScreeningDraft(userId?: string | null): ScreeningDraft | null {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY(userId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as ScreeningDraft;
+    if (!parsed || !Array.isArray(parsed.phq9Answers) || parsed.phq9Answers.length !== 9) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function saveScreeningDraft(userId: string | null | undefined, draft: ScreeningDraft): void {
+  try {
+    localStorage.setItem(DRAFT_KEY(userId), JSON.stringify(draft));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearScreeningDraft(userId?: string | null): void {
+  try {
+    localStorage.removeItem(DRAFT_KEY(userId));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+const DEFAULT_SECTIONS: ScreeningSectionsData = {
+  q16: [],
+  q21: [],
+  q21Details: { name: '', dosage: '', reason: '', startedWhen: '' },
+  q24Specify: '',
+  q25: [],
+  q27Details: '',
+};
+
+const Q9_SAFETY_MESSAGE_EN =
+  'Your safety matters. Because you indicated thoughts of harming yourself or that you would be better off dead, please reach out to a qualified healthcare professional as soon as possible. If you may act on these thoughts or are in immediate danger, seek emergency assistance now. You do not have to face this alone.';
+
+const Q9_SAFETY_MESSAGE_BN =
+  'আপনার নিরাপত্তা অত্যন্ত গুরুত্বপূর্ণ। যেহেতু আপনি নিজের ক্ষতি করার বা বেঁচে না থাকার চিন্তার কথা জানিয়েছেন, অনুগ্রহ করে যত দ্রুত সম্ভব একজন যোগ্য স্বাস্থ্য বিশেষজ্ঞের সাথে যোগাযোগ করুন। আপনি যদি তাৎক্ষণিক ঝুঁকিতে থাকেন, এখনই জরুরি সহায়তা নিন। আপনাকে এটি একা মোকাবিলা করতে হবে না।';
+
+const MANDATORY_DISCLAIMER_EN =
+  'Your screening result is not a medical diagnosis. Only a qualified healthcare professional can assess your condition and determine whether further evaluation or treatment is needed.';
+
+const MANDATORY_DISCLAIMER_BN =
+  'আপনার স্ক্রিনিং ফলাফল কোনো চিকিৎসা নির্ণয় নয়। শুধুমাত্র একজন যোগ্য স্বাস্থ্য বিশেষজ্ঞ আপনার অবস্থা মূল্যায়ন করে পরবর্তী পরীক্ষা বা চিকিৎসার প্রয়োজন নির্ধারণ করতে পারেন।';
+
+/**
+ * PART 2: BEFORE YOU BEGIN SCREEN
+ */
 export const ScreeningIntroPage: React.FC = () => {
   const navigate = useNavigate();
   const { user, lang } = useApp();
 
   const handleSkip = () => {
+    clearScreeningDraft(user?.id);
     markScreeningSkipped(user?.id);
-    navigate('/mother/home');
+    navigate('/mother/home', { replace: true });
   };
 
   return (
-    <MobileShell showBack onBack={handleSkip} title="Matri-Jotno" maxWidth="medium">
-      <div className="px-4 sm:px-6 pt-5 pb-10 flex flex-col items-center text-center">
-        {/* Top Skip Bar so new mothers never feel forced on launch */}
-        <div className="w-full flex items-center justify-between mb-3">
-          <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#784BA8]">
-            {t(lang, 'CONFIDENTIAL SCREENING', 'গোপনীয় মানসিক স্বাস্থ্য যাচাই')}
-          </span>
-          <button
-            type="button"
-            onClick={handleSkip}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-purple-100/80 hover:bg-purple-200/80 text-xs font-bold text-[#4A2574] transition"
-          >
-            <SkipForward className="w-3.5 h-3.5" />
-            {t(lang, 'Skip for now', 'এখন স্কিপ করুন')}
-          </button>
+    <MobileShell showBack onBack={() => navigate('/mother/home')} title="Matri-Jotno" maxWidth="medium">
+      <div className="px-4 sm:px-6 pt-5 pb-12 flex flex-col items-center text-center">
+        <div className="w-28 h-28 rounded-full bg-white/85 shadow-mj flex items-center justify-center overflow-hidden border-4 border-white">
+          <MotherBabyIllustration className="w-24 h-24" />
         </div>
 
-        <div className="w-32 h-32 rounded-full bg-white/80 shadow-mj flex items-center justify-center overflow-hidden border-4 border-white">
-          <MotherBabyIllustration className="w-28 h-28" />
-        </div>
-
-        <h1 className="font-sans text-2xl sm:text-3xl font-extrabold text-[#240E47] mt-4 leading-tight">
-          {t(lang, 'Maternal Mental Health Screening Quiz', 'মাতৃ মানসিক স্বাস্থ্য যাচাইকরণ প্রশ্নাবলি')}
+        <p className="text-[11px] font-extrabold tracking-[0.2em] text-[#784BA8] uppercase mt-4">
+          MATRI-JOTNO
+        </p>
+        <h1 className="font-sans text-2xl sm:text-3xl font-extrabold text-[#240E47] mt-1 leading-tight">
+          {t(lang, 'MATERNAL MENTAL HEALTH SCREENING QUIZ', 'মাতৃ মানসিক স্বাস্থ্য যাচাইকরণ প্রশ্নাবলি')}
         </h1>
-        <p className="text-xs sm:text-sm text-gray-600 mt-2 leading-relaxed max-w-lg">
-          {t(
-            lang,
-            'A confidential screening questionnaire for mothers. This questionnaire helps us understand your emotional well-being, mental health history, and circumstances that may affect your mental health.',
-            'মায়েদের জন্য একটি গোপনীয় যাচাইকরণ প্রশ্নাবলি। এটি আপনার মানসিক সুস্থতা, পূর্ববর্তী মানসিক স্বাস্থ্যের ইতিহাস এবং আপনার অনুভূতিতে প্রভাব ফেলা পরিস্থিতিগুলো বুঝতে সাহায্য করে।'
-          )}
+        <p className="text-xs sm:text-sm font-semibold text-[#5E2B97] mt-1">
+          {t(lang, 'A confidential screening questionnaire for mothers', 'মায়েদের জন্য একটি গোপনীয় যাচাইকরণ প্রশ্নাবলি')}
         </p>
 
-        <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
-          <span className="px-3.5 py-1.5 rounded-full bg-purple-100/80 text-xs font-semibold text-[#4A2574]">
-            {t(lang, 'PHQ-9 + Maternal Intake (Sections A–G)', 'PHQ-9 + মাতৃ স্বাস্থ্য মূল্যায়ন (বিভাগ ক–ছ)')}
-          </span>
-          <span className="px-3.5 py-1.5 rounded-full bg-purple-50 border border-purple-200 text-xs font-semibold text-[#5E2B97]">
-            {t(lang, 'Public-Domain Standard · ~5–8 min', 'সর্বজনীন মানদণ্ড · প্রায় ৫–৮ মিনিট')}
-          </span>
-        </div>
+        <div className="w-full space-y-3.5 mt-5 text-left">
+          {/* Before You Begin */}
+          <div className="mj-card rounded-3xl p-5 space-y-2">
+            <h2 className="font-sans text-base font-bold text-[#240E47]">
+              {t(lang, 'Before You Begin', 'শুরু করার আগে')}
+            </h2>
+            <p className="text-xs sm:text-sm text-gray-700 leading-relaxed">
+              {t(
+                lang,
+                'This questionnaire helps us understand your emotional well-being, mental health history and circumstances that may affect your mental health.',
+                'এই প্রশ্নাবলি আমাদের আপনার মানসিক সুস্থতা, পূর্ববর্তী মানসিক স্বাস্থ্যের ইতিহাস এবং আপনার মানসিক স্বাস্থ্যে প্রভাব ফেলা পরিস্থিতিগুলো বুঝতে সাহায্য করে।'
+              )}
+            </p>
+            <p className="text-xs sm:text-sm text-gray-700 leading-relaxed">
+              {t(
+                lang,
+                'Your answers will help healthcare professionals understand your needs and determine whether further assessment or support may be helpful.',
+                'আপনার উত্তরগুলো স্বাস্থ্য বিশেষজ্ঞদের আপনার প্রয়োজন বুঝতে এবং আরও মূল্যায়ন বা সহায়তা প্রয়োজন কিনা তা নির্ধারণ করতে সাহায্য করবে।'
+              )}
+            </p>
+          </div>
 
-        {/* Before You Begin & Understanding the Answer Options (matches PDF Page 1) */}
-        <div className="w-full space-y-3 mt-5 text-left">
+          {/* Understanding the Answer Options */}
+          <div className="mj-card-soft rounded-3xl p-5 space-y-4">
+            <h2 className="font-sans text-base font-bold text-[#3E1C71]">
+              {t(lang, 'Understanding the Answer Options', 'উত্তরের বিকল্পগুলো বুঝে নিন')}
+            </h2>
+
+            {/* Section A Table */}
+            <div className="space-y-2">
+              <p className="text-xs font-bold text-[#240E47]">
+                {t(lang, 'For Section A – PHQ-9 (Depression Screening)', 'বিভাগ ক – PHQ-9 (বিষণ্ণতা যাচাইকরণ)')}
+              </p>
+              <p className="text-xs text-gray-600">
+                {t(
+                  lang,
+                  'Choose how frequently you experienced each problem during the last 2 weeks.',
+                  'গত ২ সপ্তাহে প্রতিটি সমস্যা আপনি কত ঘন ঘন অনুভব করেছেন তা বেছে নিন।'
+                )}
+              </p>
+              <div className="overflow-x-auto rounded-2xl border border-purple-200/80 bg-white/90">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="bg-purple-50 text-[#3E1C71] border-b border-purple-100">
+                      <th className="py-2 px-3 font-bold">{t(lang, 'Option', 'বিকল্প')}</th>
+                      <th className="py-2 px-3 font-bold">{t(lang, 'Meaning', 'অর্থ')}</th>
+                      <th className="py-2 px-3 font-bold text-center">{t(lang, 'Score', 'স্কোর')}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-purple-100/70 text-gray-700">
+                    {PHQ9_OPTIONS.map((opt) => (
+                      <tr key={opt.value}>
+                        <td className="py-2 px-3 font-semibold text-[#240E47]">
+                          {lang === 'bn' ? opt.bn : opt.en}
+                        </td>
+                        <td className="py-2 px-3">{lang === 'bn' ? opt.meaningBn : opt.meaningEn}</td>
+                        <td className="py-2 px-3 text-center font-bold text-[#5E2B97]">{opt.value}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Section B */}
+            <div className="space-y-1.5">
+              <p className="text-xs font-bold text-[#240E47]">
+                {t(lang, 'For Section B – Functional Difficulty', 'বিভাগ খ – দৈনন্দিন কাজের অসুবিধা')}
+              </p>
+              <p className="text-xs text-gray-600">
+                {t(
+                  lang,
+                  'Choose how much the problems affected your everyday life.',
+                  'সমস্যাগুলো আপনার দৈনন্দিন জীবনে কতটা প্রভাব ফেলেছে তা বেছে নিন।'
+                )}
+              </p>
+              <ul className="space-y-1 text-xs text-gray-700 pl-1">
+                <li>• <strong>Not difficult at all:</strong> No significant difficulty with daily activities.</li>
+                <li>• <strong>Somewhat difficult:</strong> A little difficulty with daily activities.</li>
+                <li>• <strong>Very difficult:</strong> Considerable difficulty with daily activities.</li>
+                <li>• <strong>Extremely difficult:</strong> Severe difficulty carrying out daily activities.</li>
+              </ul>
+            </div>
+
+            {/* Sections C–G */}
+            <div className="space-y-1">
+              <p className="text-xs font-bold text-[#240E47]">
+                {t(lang, 'For Sections C–G', 'বিভাগ গ–ছ এর জন্য')}
+              </p>
+              <p className="text-xs text-gray-700 leading-relaxed">
+                {t(
+                  lang,
+                  'Read each question carefully and select the answer that best describes your situation. Some questions allow multiple answers.',
+                  'প্রতিটি প্রশ্ন মনোযোগ দিয়ে পড়ুন এবং আপনার পরিস্থিতির সাথে সবচেয়ে মানানসই উত্তরটি বেছে নিন। কিছু প্রশ্নে একাধিক উত্তর দেওয়া যাবে।'
+                )}
+              </p>
+              <p className="text-xs text-gray-700">
+                {t(
+                  lang,
+                  'You may select "Prefer not to answer" where available.',
+                  'যেখানে বিকল্প আছে সেখানে আপনি "উত্তর দিতে ইচ্ছুক নই" বেছে নিতে পারবেন।'
+                )}
+              </p>
+            </div>
+          </div>
+
+          {/* Privacy Notice (PART 9) */}
           <div className="mj-card rounded-2xl p-4 flex items-start gap-3">
             <ShieldCheck className="w-5 h-5 text-[#5E2B97] shrink-0 mt-0.5" />
             <div className="text-xs text-gray-700 leading-relaxed space-y-1">
               <p className="font-bold text-[#240E47]">
-                {t(lang, 'Before You Begin', 'শুরু করার আগে')}
+                {t(lang, 'Privacy & Confidentiality Notice', 'গোপনীয়তা ও সুরক্ষা বিজ্ঞপ্তি')}
               </p>
               <p>
                 {t(
                   lang,
-                  'Your answers remain private and will help healthcare professionals understand your needs and determine whether further assessment or support may be helpful. You may select "Prefer not to answer" where available.',
-                  'আপনার উত্তরগুলো সম্পূর্ণ গোপন থাকবে এবং স্বাস্থ্য বিশেষজ্ঞদের আপনার প্রয়োজন বুঝতে সাহায্য করবে। প্রয়োজনে "উত্তর দিতে ইচ্ছুক নই" বেছে নিতে পারেন।'
-                )}
+                  'Your screening answers remain strictly private. Individual answers and mental health history are never exposed to Father Mode and are never used for advertising or unrelated purposes. Only healthcare professionals you explicitly authorize may review your record.',
+                  'আপনার স্ক্রিনিং উত্তরগুলো সম্পূর্ণ গোপন থাকে। ব্যক্তিগত উত্তর কখনো ফাদার মোডে দেখানো হয় না এবং বিজ্ঞাপন বা অন্য কোনো উদ্দেশ্যে ব্যবহার করা হয় না।'
+                )}{' '}
+                <button
+                  type="button"
+                  onClick={() => navigate('/legal?tab=privacy')}
+                  className="font-bold text-[#5E2B97] underline"
+                >
+                  {t(lang, 'Read Privacy Policy', 'গোপনীয়তা নীতিমালা পড়ুন')}
+                </button>
               </p>
             </div>
           </div>
 
-          <div className="mj-card-soft rounded-2xl p-4 space-y-2.5">
-            <p className="text-xs font-bold text-[#3E1C71]">
-              {t(lang, 'Understanding the Answer Options', 'উত্তরের বিকল্পগুলো বুঝে নিন')}
-            </p>
-            <div className="space-y-1.5">
-              <p className="text-[11px] font-bold text-[#5E2B97]">
-                {t(
-                  lang,
-                  'Section A — PHQ-9 (Depression Screening · Last 2 weeks)',
-                  'বিভাগ ক — PHQ-9 (বিষণ্ণতা যাচাই · গত ২ সপ্তাহ)'
-                )}
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
-                {PHQ9_OPTIONS.map((opt) => (
-                  <div
-                    key={opt.value}
-                    className="px-3 py-2 rounded-xl bg-white/80 border border-purple-100 flex items-start justify-between gap-2"
-                  >
-                    <div>
-                      <span className="font-bold text-[#240E47]">{lang === 'bn' ? opt.bn : opt.en}</span>
-                      <p className="text-[10px] text-gray-500">{lang === 'bn' ? opt.meaningBn : opt.meaningEn}</p>
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full bg-purple-100 text-[#4A2574] font-bold shrink-0">
-                      {opt.value}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="pt-1 text-[11px] text-gray-600 space-y-1">
-              <p>
-                <strong className="text-[#3E1C71]">{t(lang, 'Section B — Functional Difficulty:', 'বিভাগ খ — দৈনন্দিন অসুবিধা:')}</strong>{' '}
-                {t(
-                  lang,
-                  'How much the problems affected your everyday life (Not difficult at all to Extremely difficult).',
-                  'সমস্যাগুলো আপনার দৈনন্দিন জীবনে কতটা প্রভাব ফেলেছে।'
-                )}
-              </p>
-              <p>
-                <strong className="text-[#3E1C71]">{t(lang, 'Sections C–G:', 'বিভাগ গ–ছ:')}</strong>{' '}
-                {t(
-                  lang,
-                  'Mental health history, substance-use history, medications & medical history, psychosocial factors, and postpartum timeline. Some questions allow multiple answers.',
-                  'পূর্ববর্তী মানসিক স্বাস্থ্যের ইতিহাস, ওষুধ ও চিকিৎসা, পারিবারিক পরিস্থিতি এবং প্রসবোত্তর তথ্য।'
-                )}
-              </p>
-            </div>
-          </div>
-
-          <div className="mj-card rounded-2xl p-4 flex items-start gap-3">
-            <Info className="w-5 h-5 text-[#784BA8] shrink-0 mt-0.5" />
-            <p className="text-xs text-gray-600 leading-relaxed">
-              {t(
+          {/* Reassuring Note (Verbatim per Part 2) */}
+          <div className="p-4 rounded-2xl bg-purple-100/70 border border-purple-200/80 text-center">
+            <p className="text-xs sm:text-sm font-semibold italic text-[#3E1C71]">
+              “{t(
                 lang,
-                'This questionnaire uses the public-domain PHQ-9 depression scale and standard maternal mental health intake questions. It indicates symptom severity—never a medical diagnosis.',
-                'এই প্রশ্নাবলিতে সর্বজনীন PHQ-9 স্কেল এবং মানসম্মত মাতৃ মানসিক স্বাস্থ্য প্রশ্ন ব্যবহার করা হয়েছে। এটি লক্ষণের মাত্রা নির্দেশ করে—চূড়ান্ত চিকিৎসা নির্ণয় নয়।'
-              )}
+                'Take your time. There are no right or wrong answers. You can pause whenever you need to.',
+                'সময় নিয়ে উত্তর দিন। এখানে কোনো সঠিক বা ভুল উত্তর নেই। প্রয়োজন হলে যেকোনো সময় বিরতি নিতে পারবেন।'
+              )}”
             </p>
           </div>
         </div>
 
+        {/* Exact 2 Buttons (No repeated skip buttons, no skip confirmation modal) */}
         <div className="w-full space-y-2.5 mt-6">
           <button
             type="button"
             onClick={() => navigate('/mother/screening/questions')}
             className="w-full mj-btn-primary py-3.5 rounded-2xl text-sm font-bold flex items-center justify-center gap-2"
           >
-            {t(lang, 'Start Screening Quiz', 'স্ক্রিনিং কুইজ শুরু করুন')}
+            {t(lang, 'Begin Screening', 'স্ক্রিনিং শুরু করুন')}
             <ArrowRight className="w-4 h-4" />
           </button>
 
           <button
             type="button"
             onClick={handleSkip}
-            className="w-full py-3 rounded-2xl bg-white/90 hover:bg-purple-50 border border-purple-200 text-xs sm:text-sm font-semibold text-[#5E2B97] flex items-center justify-center gap-2 transition"
+            className="w-full py-3 rounded-2xl bg-white/90 hover:bg-purple-50 border border-purple-200 text-xs sm:text-sm font-semibold text-[#5E2B97] transition"
           >
-            <SkipForward className="w-4 h-4" />
-            {t(lang, 'Skip for now — Take later from Dashboard', 'এখন স্কিপ করুন — পরে ড্যাশবোর্ড থেকে নিন')}
+            {t(lang, 'Skip for Now', 'এখন স্কিপ করুন')}
           </button>
         </div>
       </div>
@@ -217,80 +317,196 @@ export const ScreeningIntroPage: React.FC = () => {
   );
 };
 
+function formatAnswerSummary(
+  q: UnifiedScreeningQuestion,
+  phq9Answers: Array<number | null>,
+  sections: ScreeningSectionsData
+): string {
+  if (q.type === 'phq9') {
+    const v = phq9Answers[q.index];
+    if (v === null || v === undefined) return 'Not answered';
+    const opt = PHQ9_OPTIONS.find((o) => o.value === v);
+    return opt ? opt.labelEn : String(v);
+  }
+  const raw = (sections as Record<string, unknown>)[q.id];
+  if (Array.isArray(raw)) {
+    if (raw.length === 0) return 'Not answered';
+    const joined = raw.join(', ');
+    if (q.id === 'q21' && sections.q21Details) {
+      const d = sections.q21Details;
+      const parts = [
+        d.name && `Medication: ${d.name}`,
+        d.dosage && `Dosage: ${d.dosage}`,
+        d.reason && `Reason: ${d.reason}`,
+        d.startedWhen && `Started: ${d.startedWhen}`,
+      ].filter(Boolean);
+      return parts.length > 0 ? `${joined} (${parts.join(' · ')})` : joined;
+    }
+    return joined;
+  }
+  if (typeof raw === 'string' && raw.trim()) {
+    if (q.id === 'q24' && raw === 'Yes.' && sections.q24Specify?.trim()) {
+      return `${raw} (${sections.q24Specify.trim()})`;
+    }
+    if (q.id === 'q27' && raw === 'Yes.' && sections.q27Details?.trim()) {
+      return `${raw} (${sections.q27Details.trim()})`;
+    }
+    return raw;
+  }
+  return 'Not answered';
+}
+
+/**
+ * PART 3, 4 & 5: ONE-QUESTION-AT-A-TIME SCREENING INTERFACE (Q1–Q30) + REVIEW & SUBMIT SCREEN
+ */
 export const ScreeningQuestionsPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, lang, setHasCompletedScreening } = useApp();
 
-  // 7 section steps: 0=A (PHQ-9), 1=B, 2=C, 3=D, 4=E, 5=F, 6=G
-  const [sectionIdx, setSectionIdx] = useState(0);
-  const [phq9Answers, setPhq9Answers] = useState<Array<number | null>>(Array(9).fill(null));
-  const [sections, setSections] = useState<ScreeningSectionsData>({
-    q16: [],
-    q21: [],
-    q21Details: { name: '', dosage: '', reason: '', startedWhen: '' },
-    q24Specify: '',
-    q25: [],
-    q27Details: '',
-  });
+  const startFresh = Boolean((location.state as { fresh?: boolean } | null)?.fresh);
+  const existingDraft = startFresh ? null : readScreeningDraft(user?.id);
+
+  const [qIndex, setQIndex] = useState<number>(existingDraft?.currentIndex ?? 0);
+  const [phq9Answers, setPhq9Answers] = useState<Array<number | null>>(
+    existingDraft?.phq9Answers ?? Array(9).fill(null)
+  );
+  const [sections, setSections] = useState<ScreeningSectionsData>(
+    existingDraft?.sections ?? { ...DEFAULT_SECTIONS }
+  );
+  const [phase, setPhase] = useState<'questions' | 'review'>('questions');
+  const [showAnswerReview, setShowAnswerReview] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const currentMeta = SCREENING_SECTIONS_META[sectionIdx];
-  const phq9CompletedCount = phq9Answers.filter((v) => v !== null).length;
-  const allPhq9Answered = phq9CompletedCount === 9;
-  const q9Flagged = (phq9Answers[8] ?? 0) > 0;
-  const unsafeSelected = (sections.q25 || []).includes('Domestic violence or feeling unsafe.');
+  // Auto-save progress on every answer or navigation so zero answers are ever lost
+  useEffect(() => {
+    const hasAnyAnswer =
+      phq9Answers.some((v) => v !== null) ||
+      Object.entries(sections).some(([k, v]) => {
+        if (k === 'q21Details') {
+          const d = v as ScreeningSectionsData['q21Details'];
+          return Boolean(d && (d.name || d.dosage || d.reason || d.startedWhen));
+        }
+        if (Array.isArray(v)) return v.length > 0;
+        return typeof v === 'string' && v.trim().length > 0;
+      });
+
+    if (hasAnyAnswer || qIndex > 0) {
+      clearScreeningSkipped(user?.id);
+      saveScreeningDraft(user?.id, {
+        currentIndex: qIndex,
+        phq9Answers,
+        sections,
+        updatedAt: new Date().toISOString(),
+      });
+    }
+  }, [qIndex, phq9Answers, sections, user?.id]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [sectionIdx]);
+  }, [qIndex, phase]);
 
-  const handlePhq9Select = (qIdx: number, val: number) => {
+  const currentQ = ALL_SCREENING_QUESTIONS[qIndex];
+  const currentSec = SCREENING_SECTIONS_META[currentQ.section];
+  const progressPct = Math.round(((qIndex + 1) / 30) * 100);
+
+  const isCurrentAnswered = (): boolean => {
+    if (currentQ.type === 'phq9') {
+      return phq9Answers[currentQ.index] !== null;
+    }
+    if (currentQ.type === 'multi') {
+      const arr = (sections as Record<string, unknown>)[currentQ.id];
+      return Array.isArray(arr) && arr.length > 0;
+    }
+    const val = (sections as Record<string, unknown>)[currentQ.id];
+    return typeof val === 'string' && val.trim().length > 0;
+  };
+
+  const handlePhq9Select = (val: number) => {
     setPhq9Answers((prev) => {
       const next = [...prev];
-      next[qIdx] = val;
+      next[currentQ.index] = val;
       return next;
     });
     setError('');
   };
 
-  const handleSingleSelect = (qId: string, val: string) => {
-    setSections((prev) => ({ ...prev, [qId]: val }));
+  const handleSingleSelect = (val: string) => {
+    setSections((prev) => ({ ...prev, [currentQ.id]: val }));
+    setError('');
   };
 
-  const handleMultiToggle = (q: QuizQuestion, optValue: string, isExclusive?: boolean) => {
+  const handleMultiToggle = (optValue: string, isExclusive?: boolean) => {
     setSections((prev) => {
-      const current = Array.isArray((prev as Record<string, unknown>)[q.id])
-        ? ([...((prev as Record<string, unknown>)[q.id] as string[])] as string[])
+      const current = Array.isArray((prev as Record<string, unknown>)[currentQ.id])
+        ? ([...((prev as Record<string, unknown>)[currentQ.id] as string[])] as string[])
         : [];
-      const exclusiveVals = q.options.filter((o) => o.exclusive).map((o) => o.value);
+      const exclusiveVals = currentQ.options.filter((o) => o.exclusive).map((o) => o.value);
 
       if (current.includes(optValue)) {
-        return { ...prev, [q.id]: current.filter((v) => v !== optValue) };
+        return { ...prev, [currentQ.id]: current.filter((v) => v !== optValue) };
       }
       if (isExclusive) {
-        return { ...prev, [q.id]: [optValue] };
+        return { ...prev, [currentQ.id]: [optValue] };
       }
       const cleaned = current.filter((v) => !exclusiveVals.includes(v));
-      return { ...prev, [q.id]: [...cleaned, optValue] };
+      return { ...prev, [currentQ.id]: [...cleaned, optValue] };
     });
+    setError('');
   };
 
-  const handleSkipToDashboard = () => {
-    markScreeningSkipped(user?.id);
-    navigate('/mother/home');
-  };
-
-  const handleSubmit = async () => {
-    if (!allPhq9Answered) {
+  const handleNext = () => {
+    if (!isCurrentAnswered()) {
       setError(
         t(
           lang,
-          'Please answer all 9 PHQ-9 questions in Section A before submitting.',
-          'জমা দেওয়ার আগে অনুগ্রহ করে বিভাগ ক-এর ৯টি PHQ-9 প্রশ্নের উত্তর দিন।'
+          'Please select an answer before continuing.',
+          'এগিয়ে যাওয়ার আগে অনুগ্রহ করে একটি উত্তর নির্বাচন করুন।'
         )
       );
-      setSectionIdx(0);
+      return;
+    }
+    setError('');
+    if (qIndex < ALL_SCREENING_QUESTIONS.length - 1) {
+      setQIndex(qIndex + 1);
+    } else {
+      setPhase('review');
+    }
+  };
+
+  const handlePrevious = () => {
+    setError('');
+    if (qIndex > 0) {
+      setQIndex(qIndex - 1);
+    } else {
+      navigate('/mother/screening/intro');
+    }
+  };
+
+  const handlePauseToDashboard = () => {
+    saveScreeningDraft(user?.id, {
+      currentIndex: qIndex,
+      phq9Answers,
+      sections,
+      updatedAt: new Date().toISOString(),
+    });
+    clearScreeningSkipped(user?.id);
+    navigate('/mother/home');
+  };
+
+  const handleSubmitScreening = async () => {
+    if (phq9Answers.some((v) => v === null)) {
+      setError(
+        t(
+          lang,
+          'Please complete all Section A (Q1–Q9) questions before submitting.',
+          'জমা দেওয়ার আগে অনুগ্রহ করে বিভাগ ক (Q1–Q9)-এর সব প্রশ্ন সম্পন্ন করুন।'
+        )
+      );
+      const firstMissing = phq9Answers.findIndex((v) => v === null);
+      setQIndex(firstMissing >= 0 ? firstMissing : 0);
+      setPhase('questions');
       return;
     }
 
@@ -307,6 +523,7 @@ export const ScreeningQuestionsPage: React.FC = () => {
         bipolarFlag: boolean;
         unsafeFlag: boolean;
         functionalDifficulty?: string | null;
+        phq9Answers: number[];
         sections?: ScreeningSectionsData;
         completedAt: string;
       }>('/api/mother/screening', {
@@ -329,9 +546,10 @@ export const ScreeningQuestionsPage: React.FC = () => {
         sections: sections as Record<string, unknown>,
       }).catch(() => {});
 
+      clearScreeningDraft(user?.id);
       clearScreeningSkipped(user?.id);
       setHasCompletedScreening(true);
-      navigate('/mother/screening/report', { state: result });
+      navigate('/mother/screening/report', { state: result, replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not save screening responses.');
     } finally {
@@ -339,176 +557,50 @@ export const ScreeningQuestionsPage: React.FC = () => {
     }
   };
 
-  const goNextSection = () => {
-    if (sectionIdx === 0 && !allPhq9Answered) {
-      setError(
-        t(
-          lang,
-          `Please answer all 9 questions in Section A (${phq9CompletedCount}/9 answered).`,
-          `অনুগ্রহ করে বিভাগ ক-এর ৯টি প্রশ্নের উত্তর দিন (${phq9CompletedCount}/৯ উত্তর দেওয়া হয়েছে)।`
-        )
-      );
-      return;
-    }
-    setError('');
-    if (sectionIdx < SCREENING_SECTIONS_META.length - 1) {
-      setSectionIdx(sectionIdx + 1);
-    } else {
-      handleSubmit();
-    }
-  };
-
-  const sectionQuestions = SECTION_B_TO_G_QUESTIONS.filter((q) => q.section === currentMeta.id);
-  const progressPct = Math.round(((sectionIdx + 1) / SCREENING_SECTIONS_META.length) * 100);
-
-  return (
-    <MobileShell
-      showBack
-      onBack={() => (sectionIdx > 0 ? setSectionIdx(sectionIdx - 1) : navigate('/mother/screening/intro'))}
-      title="Matri-Jotno"
-      maxWidth="medium"
-    >
-      <div className="px-4 sm:px-6 pt-5 pb-12 space-y-5">
-        {/* Top bar with Section Progress & Save Later / Skip */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#784BA8]">
+  // PART 5: QUESTIONNAIRE COMPLETION / REVIEW SCREEN
+  if (phase === 'review') {
+    const q9Positive = (phq9Answers[8] ?? 0) > 0;
+    return (
+      <MobileShell
+        showBack
+        onBack={() => {
+          setPhase('questions');
+          setQIndex(29);
+        }}
+        title="Matri-Jotno"
+        maxWidth="medium"
+      >
+        <div className="px-4 sm:px-6 pt-6 pb-12 space-y-5">
+          <div className="mj-card rounded-3xl p-6 text-center space-y-3">
+            <div className="w-14 h-14 mx-auto rounded-full bg-[#EDE2FA] text-[#5E2B97] flex items-center justify-center">
+              <CheckCircle2 className="w-8 h-8" />
+            </div>
+            <h1 className="font-sans text-2xl sm:text-3xl font-extrabold text-[#240E47]">
+              {t(lang, 'You have completed your screening questionnaire.', 'আপনি আপনার স্ক্রিনিং প্রশ্নাবলি সম্পন্ন করেছেন।')}
+            </h1>
+            <p className="text-xs sm:text-sm text-gray-600 max-w-md mx-auto leading-relaxed">
               {t(
                 lang,
-                `Section ${currentMeta.id} of G · ${currentMeta.range}`,
-                `বিভাগ ${sectionIdx + 1} / ৭ · ${currentMeta.range}`
+                'Thank you for sharing your experiences with Matrijo. Your responses will help healthcare professionals better understand your emotional well-being.',
+                'মাতৃ যত্নের সাথে আপনার অভিজ্ঞতা ভাগ করে নেওয়ার জন্য ধন্যবাদ। আপনার উত্তরগুলো স্বাস্থ্য বিশেষজ্ঞদের আপনার মানসিক সুস্থতা বুঝতে সাহায্য করবে।'
               )}
             </p>
-            <h1 className="font-sans text-xl sm:text-2xl font-extrabold text-[#240E47] mt-0.5">
-              {lang === 'bn' ? currentMeta.titleBn : currentMeta.titleEn}
-            </h1>
-          </div>
-          <button
-            type="button"
-            onClick={handleSkipToDashboard}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/90 border border-purple-200 text-[11px] font-bold text-[#5E2B97] hover:bg-purple-50 transition"
-          >
-            <SkipForward className="w-3.5 h-3.5" />
-            {t(lang, 'Do later (Dashboard)', 'পরে করব (ড্যাশবোর্ড)')}
-          </button>
-        </div>
 
-        {/* Section Stepper Pills A..G */}
-        <div className="space-y-2">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-            {SCREENING_SECTIONS_META.map((sec, idx) => {
-              const isActive = idx === sectionIdx;
-              const isPast = idx < sectionIdx;
-              const locked = idx > 0 && !allPhq9Answered;
-              return (
-                <button
-                  key={sec.id}
-                  type="button"
-                  disabled={locked}
-                  onClick={() => {
-                    setError('');
-                    setSectionIdx(idx);
-                  }}
-                  className={`px-3 py-1.5 rounded-full text-xs font-bold shrink-0 flex items-center gap-1 transition border ${
-                    isActive
-                      ? 'bg-[#5E2B97] text-white border-[#5E2B97] shadow-sm'
-                      : isPast
-                      ? 'bg-[#EDE2FA] text-[#3E1C71] border-purple-300'
-                      : 'bg-white/80 text-gray-500 border-purple-100 disabled:opacity-45'
-                  }`}
-                >
-                  {isPast && <Check className="w-3 h-3" />}
-                  <span>
-                    {sec.id} ({sec.range})
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <div className="w-full h-2 rounded-full bg-purple-200/70 overflow-hidden">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-[#5E2B97] to-[#9F74D1] transition-all duration-300"
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
-        </div>
+            {error && (
+              <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700 text-left">
+                {error}
+              </div>
+            )}
 
-        <div className="mj-card-soft rounded-2xl p-3.5 text-xs text-gray-700 leading-relaxed">
-          {lang === 'bn' ? currentMeta.subtitleBn : currentMeta.subtitleEn}
-        </div>
-
-        {error && (
-          <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
-            {error}
-          </div>
-        )}
-
-        {/* SECTION A: PHQ-9 (Q1 - Q9) */}
-        {sectionIdx === 0 && (
-          <div className="space-y-3.5">
-            {PHQ9_QUESTIONS.map((q, idx) => {
-              const selectedVal = phq9Answers[idx];
-              return (
-                <div
-                  key={q.id}
-                  className={`mj-card rounded-3xl p-4 sm:p-5 space-y-3 border ${
-                    selectedVal !== null ? 'border-purple-300/90' : 'border-purple-100'
-                  }`}
-                >
-                  <div className="flex items-start gap-2.5">
-                    <span className="px-2.5 py-1 rounded-xl bg-purple-100 text-[#4A2574] text-xs font-extrabold shrink-0">
-                      {q.num}
-                    </span>
-                    <p className="text-sm font-semibold text-[#240E47] leading-snug">
-                      {lang === 'bn' ? q.bn : q.en}
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {PHQ9_OPTIONS.map((opt) => {
-                      const active = selectedVal === opt.value;
-                      return (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          onClick={() => handlePhq9Select(idx, opt.value)}
-                          className={`px-3 py-2.5 rounded-2xl border text-left transition flex items-center justify-between gap-2 ${
-                            active
-                              ? 'bg-[#EDE2FA] border-[#5E2B97] text-[#240E47] shadow-sm'
-                              : 'bg-white/90 border-purple-100 hover:border-purple-300 text-gray-700'
-                          }`}
-                        >
-                          <span className="text-xs font-semibold leading-tight">
-                            {lang === 'bn' ? opt.bn : opt.en}
-                          </span>
-                          <span
-                            className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 ${
-                              active ? 'bg-[#5E2B97] text-white' : 'bg-purple-50 text-[#5E2B97]'
-                            }`}
-                          >
-                            {opt.value}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-
-            {/* Immediate gentle safety care banner if Q9 > 0 */}
-            {q9Flagged && (
-              <div className="rounded-3xl p-4 bg-[#3E1C71] text-white space-y-2 shadow-mj">
+            {/* Immediate Q9 safety banner even before final submit */}
+            {q9Positive && (
+              <div className="p-4 rounded-2xl bg-[#3E1C71] text-white text-left space-y-2 shadow-mj">
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300">
                   <AlertTriangle className="w-4 h-4" />
-                  {t(lang, 'You Are Not Alone — Immediate Support Available', 'আপনি একা নন — তাৎক্ষণিক সহায়তা রয়েছে')}
+                  {t(lang, 'Immediate Safety Support', 'তাৎক্ষণিক নিরাপত্তা সহায়তা')}
                 </div>
                 <p className="text-xs text-purple-100 leading-relaxed">
-                  {t(
-                    lang,
-                    'If you are having thoughts of harming yourself right now, please reach out for immediate human help rather than waiting for screening results:',
-                    'এই মুহূর্তে নিজের ক্ষতি করার চিন্তা এলে অনুগ্রহ করে ফলাফলের অপেক্ষা না করে এখনই জরুরি সহায়তা নিন:'
-                  )}
+                  {t(lang, Q9_SAFETY_MESSAGE_EN, Q9_SAFETY_MESSAGE_BN)}
                 </p>
                 <div className="flex flex-wrap gap-2 pt-1 text-xs font-semibold">
                   <a href="tel:999" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-[#240E47]">
@@ -523,268 +615,413 @@ export const ScreeningQuestionsPage: React.FC = () => {
                 </div>
               </div>
             )}
+
+            {/* Exact 3 Buttons per Part 5 */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3">
+              <button
+                type="button"
+                onClick={() => setShowAnswerReview((v) => !v)}
+                className="py-3 px-4 rounded-2xl bg-purple-50 hover:bg-purple-100 border border-purple-200 text-xs font-bold text-[#3E1C71] flex items-center justify-center gap-1.5 transition"
+              >
+                <Eye className="w-4 h-4" />
+                {t(lang, 'Review My Answers', 'আমার উত্তরগুলো দেখুন')}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setPhase('questions');
+                  setQIndex(0);
+                }}
+                className="py-3 px-4 rounded-2xl bg-white hover:bg-purple-50 border border-purple-200 text-xs font-bold text-[#5E2B97] flex items-center justify-center gap-1.5 transition"
+              >
+                <Edit3 className="w-4 h-4" />
+                {t(lang, 'Edit Answers', 'উত্তর পরিবর্তন করুন')}
+              </button>
+
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleSubmitScreening}
+                className="mj-btn-primary py-3 px-4 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"
+              >
+                {submitting
+                  ? t(lang, 'Submitting...', 'জমা দেওয়া হচ্ছে...')
+                  : t(lang, 'Submit Screening', 'স্ক্রিনিং জমা দিন')}
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Expandable Full Q1–Q30 Answer Review with Jump-to-Edit */}
+          {showAnswerReview && (
+            <div className="mj-card rounded-3xl p-5 space-y-3">
+              <h2 className="font-sans text-sm font-bold text-[#240E47]">
+                {t(lang, 'Your Responses (Q1–Q30)', 'আপনার উত্তরসমূহ (Q1–Q30)')}
+              </h2>
+              <div className="space-y-2">
+                {ALL_SCREENING_QUESTIONS.map((q) => (
+                  <div
+                    key={q.id}
+                    className="p-3 rounded-2xl bg-purple-50/60 border border-purple-100 flex items-start justify-between gap-3 text-xs"
+                  >
+                    <div className="space-y-0.5 min-w-0">
+                      <p className="font-bold text-[#3E1C71]">
+                        {q.num}. {lang === 'bn' ? q.bn : q.en}
+                      </p>
+                      <p className="text-gray-700">
+                        {formatAnswerSummary(q, phq9Answers, sections)}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQIndex(q.index);
+                        setPhase('questions');
+                      }}
+                      className="px-2.5 py-1 rounded-xl bg-white border border-purple-200 text-[11px] font-bold text-[#5E2B97] hover:bg-purple-50 shrink-0"
+                    >
+                      {t(lang, 'Edit', 'পরিবর্তন')}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </MobileShell>
+    );
+  }
+
+  // Current question state helpers
+  const phq9Val = currentQ.type === 'phq9' ? phq9Answers[currentQ.index] : null;
+  const singleVal =
+    currentQ.type === 'single' ? ((sections as Record<string, unknown>)[currentQ.id] as string | undefined) : undefined;
+  const multiVal =
+    currentQ.type === 'multi' && Array.isArray((sections as Record<string, unknown>)[currentQ.id])
+      ? ((sections as Record<string, unknown>)[currentQ.id] as string[])
+      : [];
+
+  const showMedDetails =
+    currentQ.conditional === 'medication_details' && multiVal.some((v) => v.startsWith('Yes,'));
+  const showMedicalSpecify = currentQ.conditional === 'medical_specify' && singleVal === 'Yes.';
+  const showAdditionalNotes = currentQ.conditional === 'additional_notes' && singleVal === 'Yes.';
+  const showQ9SafetyAlert = currentQ.isSafetyQuestion && phq9Val !== null && phq9Val > 0;
+  const showQ25UnsafeAlert =
+    currentQ.id === 'q25' && multiVal.includes('Domestic violence or feeling unsafe.');
+
+  return (
+    <MobileShell showBack onBack={handlePrevious} title="Matri-Jotno" maxWidth="medium">
+      <div className="px-4 sm:px-6 pt-5 pb-12 space-y-5">
+        {/* Progress Header (Example: Question 1 of 30 · Section A: Depression Screening) */}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-extrabold text-[#5E2B97]">
+                {t(lang, `Question ${qIndex + 1} of 30`, `প্রশ্ন ${qIndex + 1} / ৩০`)}
+              </p>
+              <p className="text-xs font-semibold text-[#784BA8] mt-0.5">
+                {lang === 'bn' ? currentSec.shortBn : currentSec.shortEn}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handlePauseToDashboard}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/90 border border-purple-200 text-[11px] font-bold text-[#5E2B97] hover:bg-purple-50 transition"
+            >
+              <PauseCircle className="w-3.5 h-3.5" />
+              {t(lang, 'Pause & Save', 'বিরতি ও সংরক্ষণ')}
+            </button>
+          </div>
+
+          <div className="w-full h-2.5 rounded-full bg-purple-200/70 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#5E2B97] to-[#9F74D1] transition-all duration-300"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Section A instructions banner (not counted as a question) */}
+        {currentQ.section === 'A' && currentSec.instructionsEn && (
+          <div className="mj-card-soft rounded-2xl px-4 py-3 text-xs text-[#3E1C71] font-medium">
+            {lang === 'bn' ? currentSec.instructionsBn : currentSec.instructionsEn}
           </div>
         )}
 
-        {/* SECTIONS B through G */}
-        {sectionIdx > 0 && (
-          <div className="space-y-4">
-            {sectionQuestions.map((q) => {
-              const singleVal = (sections as Record<string, unknown>)[q.id] as string | undefined;
-              const multiVal = Array.isArray((sections as Record<string, unknown>)[q.id])
-                ? ((sections as Record<string, unknown>)[q.id] as string[])
-                : [];
-
-              const showMedDetails =
-                q.conditional === 'medication_details' &&
-                multiVal.some((v) => v.startsWith('Yes,'));
-              const showMedicalSpecify = q.conditional === 'medical_specify' && singleVal === 'Yes.';
-              const showAdditionalNotes = q.conditional === 'additional_notes' && singleVal === 'Yes.';
-
-              return (
-                <div key={q.id} className="mj-card rounded-3xl p-4 sm:p-5 space-y-3">
-                  <div className="flex items-start gap-2.5">
-                    <span className="px-2.5 py-1 rounded-xl bg-purple-100 text-[#4A2574] text-xs font-extrabold shrink-0">
-                      {q.num}
-                    </span>
-                    <div className="space-y-1">
-                      <p className="text-sm font-semibold text-[#240E47] leading-snug">
-                        {lang === 'bn' ? q.bn : q.en}
-                      </p>
-                      {(q.noteEn || q.noteBn) && (
-                        <p className="text-[11px] italic text-[#784BA8]">
-                          {lang === 'bn' ? q.noteBn : q.noteEn}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {q.options.map((opt) => {
-                      const isSelected =
-                        q.type === 'multi' ? multiVal.includes(opt.value) : singleVal === opt.value;
-                      return (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          onClick={() =>
-                            q.type === 'multi'
-                              ? handleMultiToggle(q, opt.value, opt.exclusive)
-                              : handleSingleSelect(q.id, opt.value)
-                          }
-                          className={`p-3 rounded-2xl border text-left transition flex items-start gap-2.5 ${
-                            isSelected
-                              ? 'bg-[#EDE2FA] border-[#5E2B97] text-[#240E47] shadow-sm'
-                              : 'bg-white/90 border-purple-100 hover:border-purple-300 text-gray-700'
-                          }`}
-                        >
-                          <span
-                            className={`w-4 h-4 mt-0.5 ${
-                              q.type === 'multi' ? 'rounded-md' : 'rounded-full'
-                            } border-2 flex items-center justify-center shrink-0 ${
-                              isSelected ? 'border-[#5E2B97] bg-[#5E2B97] text-white' : 'border-purple-300'
-                            }`}
-                          >
-                            {isSelected && <Check className="w-2.5 h-2.5" />}
-                          </span>
-                          <span className="text-xs font-medium leading-snug">
-                            {lang === 'bn' ? opt.bn : opt.en}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Conditional Q21 Medication Details */}
-                  {showMedDetails && (
-                    <div className="mt-3 p-4 rounded-2xl bg-purple-50/80 border border-purple-200/80 space-y-2.5">
-                      <p className="text-xs font-bold text-[#3E1C71]">
-                        {t(lang, 'If yes, provide medication information (optional):', 'হ্যাঁ হলে ওষুধের তথ্য দিন (ঐচ্ছিক):')}
-                      </p>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <input
-                          type="text"
-                          placeholder={t(lang, 'Medication name', 'ওষুধের নাম')}
-                          value={sections.q21Details?.name || ''}
-                          onChange={(e) =>
-                            setSections((prev) => ({
-                              ...prev,
-                              q21Details: {
-                                name: e.target.value,
-                                dosage: prev.q21Details?.dosage || '',
-                                reason: prev.q21Details?.reason || '',
-                                startedWhen: prev.q21Details?.startedWhen || '',
-                              },
-                            }))
-                          }
-                          className="px-3 py-2 rounded-xl border border-purple-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-400"
-                        />
-                        <input
-                          type="text"
-                          placeholder={t(lang, 'Dosage (e.g., 50mg once daily)', 'মাত্রা (যেমন: দিনে ১ বার)')}
-                          value={sections.q21Details?.dosage || ''}
-                          onChange={(e) =>
-                            setSections((prev) => ({
-                              ...prev,
-                              q21Details: {
-                                name: prev.q21Details?.name || '',
-                                dosage: e.target.value,
-                                reason: prev.q21Details?.reason || '',
-                                startedWhen: prev.q21Details?.startedWhen || '',
-                              },
-                            }))
-                          }
-                          className="px-3 py-2 rounded-xl border border-purple-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-400"
-                        />
-                        <input
-                          type="text"
-                          placeholder={t(lang, 'Reason for taking it', 'গ্রহণের কারণ')}
-                          value={sections.q21Details?.reason || ''}
-                          onChange={(e) =>
-                            setSections((prev) => ({
-                              ...prev,
-                              q21Details: {
-                                name: prev.q21Details?.name || '',
-                                dosage: prev.q21Details?.dosage || '',
-                                reason: e.target.value,
-                                startedWhen: prev.q21Details?.startedWhen || '',
-                              },
-                            }))
-                          }
-                          className="px-3 py-2 rounded-xl border border-purple-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-400"
-                        />
-                        <input
-                          type="text"
-                          placeholder={t(lang, 'When you started taking it', 'কবে শুরু করেছেন')}
-                          value={sections.q21Details?.startedWhen || ''}
-                          onChange={(e) =>
-                            setSections((prev) => ({
-                              ...prev,
-                              q21Details: {
-                                name: prev.q21Details?.name || '',
-                                dosage: prev.q21Details?.dosage || '',
-                                reason: prev.q21Details?.reason || '',
-                                startedWhen: e.target.value,
-                              },
-                            }))
-                          }
-                          className="px-3 py-2 rounded-xl border border-purple-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-400"
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Conditional Q24 Medical Condition Specify */}
-                  {showMedicalSpecify && (
-                    <div className="mt-2">
-                      <input
-                        type="text"
-                        placeholder={t(lang, 'If yes, please specify medical condition(s)...', 'হ্যাঁ হলে, অনুগ্রহ করে উল্লেখ করুন...')}
-                        value={sections.q24Specify || ''}
-                        onChange={(e) => setSections((prev) => ({ ...prev, q24Specify: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-2xl border border-purple-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-400"
-                      />
-                    </div>
-                  )}
-
-                  {/* Conditional Q27 Optional Text Field */}
-                  {showAdditionalNotes && (
-                    <div className="mt-2">
-                      <textarea
-                        rows={3}
-                        placeholder={t(
-                          lang,
-                          'Share anything else about your current circumstances or emotional challenges (optional)...',
-                          'আপনার বর্তমান পরিস্থিতি বা অনুভূতি সম্পর্কে আর কিছু লিখতে চাইলে লিখুন (ঐচ্ছিক)...'
-                        )}
-                        value={sections.q27Details || ''}
-                        onChange={(e) => setSections((prev) => ({ ...prev, q27Details: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-2xl border border-purple-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-400"
-                      />
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-
-            {/* Confidential Safety Support Note if Q25 Domestic Violence / Unsafe selected */}
-            {currentMeta.id === 'F' && unsafeSelected && (
-              <div className="rounded-3xl p-4 bg-[#3E1C71] text-white space-y-2 shadow-mj">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300">
-                  <ShieldAlert className="w-4 h-4" />
-                  {t(lang, 'Confidential Safety & Crisis Helplines', 'গোপনীয় নিরাপত্তা ও জরুরি সহায়তা')}
-                </div>
-                <p className="text-xs text-purple-100 leading-relaxed">
-                  {t(
-                    lang,
-                    'Your safety matters deeply. If you ever feel unsafe at home, confidential 24/7 support is available:',
-                    'আপনার নিরাপত্তা সবচেয়ে গুরুত্বপূর্ণ। বাসায় অনিরাপদ বোধ করলে ২৪/৭ গোপনীয় সহায়তা পাওয়া যায়:'
-                  )}
-                </p>
-                <div className="flex flex-wrap gap-2 pt-1 text-xs font-semibold">
-                  <a href="tel:999" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-[#240E47]">
-                    <PhoneCall className="w-3.5 h-3.5" /> 999 Emergency
-                  </a>
-                  <a href="tel:109" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-purple-500/50 border border-purple-300/40">
-                    <PhoneCall className="w-3.5 h-3.5" /> 109 Women & Children Helpline
-                  </a>
-                </div>
-              </div>
+        {/* Single Question Card */}
+        <div className="mj-card rounded-3xl p-5 sm:p-6 space-y-4">
+          <div className="space-y-1.5">
+            <span className="inline-block px-2.5 py-1 rounded-xl bg-[#EDE2FA] text-[#4A2574] text-xs font-extrabold">
+              {currentQ.num}
+            </span>
+            <h2 className="font-sans text-lg sm:text-xl font-bold text-[#240E47] leading-snug">
+              {currentQ.num}. {lang === 'bn' ? currentQ.bn : currentQ.en}
+            </h2>
+            {(currentQ.noteEn || currentQ.noteBn) && (
+              <p className="text-xs italic text-[#784BA8]">
+                {lang === 'bn' ? currentQ.noteBn : currentQ.noteEn}
+              </p>
             )}
           </div>
-        )}
 
-        {/* Navigation Buttons */}
-        <div className="space-y-2.5 pt-2">
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => (sectionIdx > 0 ? setSectionIdx(sectionIdx - 1) : navigate('/mother/screening/intro'))}
-              className="py-3.5 rounded-2xl bg-white border border-purple-200 text-sm font-semibold text-[#5E2B97] flex items-center justify-center gap-1.5"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              {sectionIdx === 0 ? t(lang, 'Intro', 'ভূমিকা') : t(lang, 'Previous Section', 'পূর্ববর্তী বিভাগ')}
-            </button>
+          {error && (
+            <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
+              {error}
+            </div>
+          )}
 
-            <button
-              type="button"
-              disabled={submitting || (sectionIdx === 0 && !allPhq9Answered)}
-              onClick={goNextSection}
-              className="mj-btn-primary py-3.5 rounded-2xl text-sm font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"
-            >
-              {sectionIdx === SCREENING_SECTIONS_META.length - 1
-                ? submitting
-                  ? t(lang, 'Saving...', 'সংরক্ষণ হচ্ছে...')
-                  : t(lang, 'Complete Screening', 'স্ক্রিনিং সম্পন্ন করুন')
-                : t(lang, `Next: Section ${SCREENING_SECTIONS_META[sectionIdx + 1].id}`, `পরবর্তী বিভাগ`)}
-              <ArrowRight className="w-4 h-4" />
-            </button>
+          {/* Radio buttons (single/phq9) or Checkboxes (multi) */}
+          <div className="space-y-2.5" role={currentQ.type === 'multi' ? 'group' : 'radiogroup'}>
+            {currentQ.options.map((opt) => {
+              const isSelected =
+                currentQ.type === 'phq9'
+                  ? phq9Val === opt.score
+                  : currentQ.type === 'multi'
+                  ? multiVal.includes(opt.value)
+                  : singleVal === opt.value;
+
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role={currentQ.type === 'multi' ? 'checkbox' : 'radio'}
+                  aria-checked={isSelected}
+                  onClick={() => {
+                    if (currentQ.type === 'phq9' && opt.score !== undefined) {
+                      handlePhq9Select(opt.score);
+                    } else if (currentQ.type === 'multi') {
+                      handleMultiToggle(opt.value, opt.exclusive);
+                    } else {
+                      handleSingleSelect(opt.value);
+                    }
+                  }}
+                  className={`w-full p-3.5 sm:p-4 rounded-2xl border text-left transition flex items-center gap-3 ${
+                    isSelected
+                      ? 'bg-[#EDE2FA] border-[#5E2B97] text-[#240E47] shadow-sm'
+                      : 'bg-white/95 border-purple-100 hover:border-purple-300 text-gray-800'
+                  }`}
+                >
+                  <span
+                    className={`w-5 h-5 ${
+                      currentQ.type === 'multi' ? 'rounded-md' : 'rounded-full'
+                    } border-2 flex items-center justify-center shrink-0 ${
+                      isSelected ? 'border-[#5E2B97] bg-[#5E2B97] text-white' : 'border-purple-300'
+                    }`}
+                  >
+                    {isSelected &&
+                      (currentQ.type === 'multi' ? (
+                        <Check className="w-3 h-3" />
+                      ) : (
+                        <span className="w-2 h-2 rounded-full bg-white" />
+                      ))}
+                  </span>
+                  <span className="text-sm font-medium leading-snug">
+                    {lang === 'bn' ? opt.bn : opt.en}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
-          {/* Allow quick submit after completing PHQ-9 if mother feels tired */}
-          {allPhq9Answered && sectionIdx < SCREENING_SECTIONS_META.length - 1 && (
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={handleSubmit}
-              className="w-full py-2.5 rounded-2xl bg-purple-50 hover:bg-purple-100 border border-purple-200 text-xs font-bold text-[#4A2574] transition"
-            >
-              {submitting
-                ? t(lang, 'Saving...', 'সংরক্ষণ হচ্ছে...')
-                : t(
-                    lang,
-                    'Tired right now? Submit completed answers & view PHQ-9 summary',
-                    'এখন ক্লান্ত লাগছে? উত্তর জমা দিয়ে PHQ-9 ফলাফল দেখুন'
-                  )}
-            </button>
+          {/* Conditional Q21: Four medication detail fields */}
+          {showMedDetails && (
+            <div className="mt-3 p-4 rounded-2xl bg-purple-50/80 border border-purple-200/80 space-y-2.5">
+              <p className="text-xs font-bold text-[#3E1C71]">
+                {t(lang, 'If yes, provide the following information:', 'হ্যাঁ হলে, নিচের তথ্যগুলো দিন:')}
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input
+                  type="text"
+                  placeholder={t(lang, 'Medication name.', 'ওষুধের নাম।')}
+                  value={sections.q21Details?.name || ''}
+                  onChange={(e) =>
+                    setSections((prev) => ({
+                      ...prev,
+                      q21Details: {
+                        name: e.target.value,
+                        dosage: prev.q21Details?.dosage || '',
+                        reason: prev.q21Details?.reason || '',
+                        startedWhen: prev.q21Details?.startedWhen || '',
+                      },
+                    }))
+                  }
+                  className="px-3.5 py-2.5 rounded-xl border border-purple-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-400"
+                />
+                <input
+                  type="text"
+                  placeholder={t(lang, 'Dosage.', 'মাত্রা।')}
+                  value={sections.q21Details?.dosage || ''}
+                  onChange={(e) =>
+                    setSections((prev) => ({
+                      ...prev,
+                      q21Details: {
+                        name: prev.q21Details?.name || '',
+                        dosage: e.target.value,
+                        reason: prev.q21Details?.reason || '',
+                        startedWhen: prev.q21Details?.startedWhen || '',
+                      },
+                    }))
+                  }
+                  className="px-3.5 py-2.5 rounded-xl border border-purple-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-400"
+                />
+                <input
+                  type="text"
+                  placeholder={t(lang, 'Reason for taking it.', 'গ্রহণের কারণ।')}
+                  value={sections.q21Details?.reason || ''}
+                  onChange={(e) =>
+                    setSections((prev) => ({
+                      ...prev,
+                      q21Details: {
+                        name: prev.q21Details?.name || '',
+                        dosage: prev.q21Details?.dosage || '',
+                        reason: e.target.value,
+                        startedWhen: prev.q21Details?.startedWhen || '',
+                      },
+                    }))
+                  }
+                  className="px-3.5 py-2.5 rounded-xl border border-purple-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-400"
+                />
+                <input
+                  type="text"
+                  placeholder={t(lang, 'When you started taking it.', 'কবে শুরু করেছেন।')}
+                  value={sections.q21Details?.startedWhen || ''}
+                  onChange={(e) =>
+                    setSections((prev) => ({
+                      ...prev,
+                      q21Details: {
+                        name: prev.q21Details?.name || '',
+                        dosage: prev.q21Details?.dosage || '',
+                        reason: prev.q21Details?.reason || '',
+                        startedWhen: e.target.value,
+                      },
+                    }))
+                  }
+                  className="px-3.5 py-2.5 rounded-xl border border-purple-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-400"
+                />
+              </div>
+            </div>
           )}
+
+          {/* Conditional Q24: If yes, please specify */}
+          {showMedicalSpecify && (
+            <div className="mt-2 space-y-1.5">
+              <label className="block text-xs font-bold text-[#3E1C71]">
+                {t(lang, 'If yes, please specify:', 'হ্যাঁ হলে, অনুগ্রহ করে উল্লেখ করুন:')}
+              </label>
+              <input
+                type="text"
+                placeholder={t(lang, 'Optional details...', 'ঐচ্ছিক বিবরণ...')}
+                value={sections.q24Specify || ''}
+                onChange={(e) => setSections((prev) => ({ ...prev, q24Specify: e.target.value }))}
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-purple-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-400"
+              />
+            </div>
+          )}
+
+          {/* Conditional Q27: Optional text field */}
+          {showAdditionalNotes && (
+            <div className="mt-2 space-y-1.5">
+              <label className="block text-xs font-bold text-[#3E1C71]">
+                {t(
+                  lang,
+                  'Share anything else about your current circumstances or emotional challenges (optional):',
+                  'আপনার বর্তমান পরিস্থিতি বা মানসিক চ্যালেঞ্জ সম্পর্কে আর কিছু লিখুন (ঐচ্ছিক):'
+                )}
+              </label>
+              <textarea
+                rows={4}
+                placeholder={t(lang, 'Write freely here...', 'নিশ্চিন্তে এখানে লিখুন...')}
+                value={sections.q27Details || ''}
+                onChange={(e) => setSections((prev) => ({ ...prev, q27Details: e.target.value }))}
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-purple-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-400"
+              />
+            </div>
+          )}
+        </div>
+
+        {/* IMMEDIATE Q9 SAFETY SUPPORT MESSAGE (Do not wait for final PHQ-9 severity) */}
+        {showQ9SafetyAlert && (
+          <div className="rounded-3xl p-4 sm:p-5 bg-[#3E1C71] text-white space-y-2.5 shadow-mj">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300">
+              <AlertTriangle className="w-4 h-4" />
+              {t(lang, 'Immediate Safety & Support', 'তাৎক্ষণিক নিরাপত্তা ও সহায়তা')}
+            </div>
+            <p className="text-xs sm:text-sm text-purple-100 leading-relaxed">
+              {t(lang, Q9_SAFETY_MESSAGE_EN, Q9_SAFETY_MESSAGE_BN)}
+            </p>
+            <div className="flex flex-wrap gap-2 pt-1 text-xs font-semibold">
+              <a href="tel:999" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-[#240E47]">
+                <PhoneCall className="w-3.5 h-3.5" /> 999 Emergency
+              </a>
+              <a
+                href="tel:+8801779554391"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-purple-500/40 border border-purple-300/40"
+              >
+                <PhoneCall className="w-3.5 h-3.5" /> Kaan Pete Roi: 01779-554391
+              </a>
+              <button
+                type="button"
+                onClick={() => navigate('/mother/support')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-purple-500/40 border border-purple-300/40"
+              >
+                <MessageCircle className="w-3.5 h-3.5" /> {t(lang, 'Find a Specialist', 'বিশেষজ্ঞ খুঁজুন')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Q25 Domestic Violence / Unsafe Immediate Helpline */}
+        {showQ25UnsafeAlert && (
+          <div className="rounded-3xl p-4 bg-[#3E1C71] text-white space-y-2 shadow-mj">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300">
+              <ShieldAlert className="w-4 h-4" />
+              {t(lang, 'Confidential Safety Helplines', 'গোপনীয় নিরাপত্তা হেল্পলাইন')}
+            </div>
+            <p className="text-xs text-purple-100 leading-relaxed">
+              {t(
+                lang,
+                'Your safety matters. Confidential 24/7 assistance is available if you feel unsafe at home:',
+                'আপনার নিরাপত্তা সবচেয়ে গুরুত্বপূর্ণ। বাসায় অনিরাপদ বোধ করলে ২৪/৭ গোপনীয় সহায়তা পাওয়া যায়:'
+              )}
+            </p>
+            <div className="flex flex-wrap gap-2 pt-1 text-xs font-semibold">
+              <a href="tel:999" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-[#240E47]">
+                <PhoneCall className="w-3.5 h-3.5" /> 999 Emergency
+              </a>
+              <a href="tel:109" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-purple-500/40 border border-purple-300/40">
+                <PhoneCall className="w-3.5 h-3.5" /> 109 Women & Children Helpline
+              </a>
+            </div>
+          </div>
+        )}
+
+        {/* Previous / Next Buttons */}
+        <div className="grid grid-cols-2 gap-3 pt-1">
+          <button
+            type="button"
+            onClick={handlePrevious}
+            className="py-3.5 rounded-2xl bg-white border border-purple-200 text-sm font-semibold text-[#5E2B97] flex items-center justify-center gap-1.5"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            {t(lang, 'Previous', 'পূর্ববর্তী')}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleNext}
+            className="mj-btn-primary py-3.5 rounded-2xl text-sm font-bold flex items-center justify-center gap-1.5"
+          >
+            {qIndex === 29 ? t(lang, 'Finish & Review', 'সম্পন্ন ও পর্যালোচনা') : t(lang, 'Next', 'পরবর্তী')}
+            <ArrowRight className="w-4 h-4" />
+          </button>
         </div>
 
         <p className="text-center text-[11px] italic text-gray-500">
           {t(
             lang,
-            'Take your time. You may select "Prefer not to answer" where available.',
-            'সময় নিয়ে উত্তর দিন। প্রয়োজনে "উত্তর দিতে ইচ্ছুক নই" নির্বাচন করতে পারেন।'
+            'Your progress is automatically saved. You can pause and resume anytime from your dashboard.',
+            'আপনার উত্তর স্বয়ংক্রিয়ভাবে সংরক্ষিত হচ্ছে। যেকোনো সময় বিরতি নিয়ে পরে ড্যাশবোর্ড থেকে চালিয়ে যেতে পারবেন।'
           )}
         </p>
       </div>
@@ -801,6 +1038,8 @@ interface StoredScreening {
   bipolarFlag?: boolean;
   unsafeFlag?: boolean;
   functionalDifficulty?: string | null;
+  phq9Answers?: number[];
+  sections?: ScreeningSectionsData;
   completedAt?: string;
 }
 
@@ -812,6 +1051,9 @@ const PHQ9_BANDS: Array<{ range: string; labelEn: string; labelBn: string; key: 
   { range: '20–27', labelEn: 'Severe', labelBn: 'তীব্র', key: 'severe' },
 ];
 
+/**
+ * PART 6: SCREENING RESULTS PAGE
+ */
 export const ScreeningReportPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -819,27 +1061,18 @@ export const ScreeningReportPage: React.FC = () => {
   const navState = (location.state || null) as StoredScreening | null;
 
   const [report, setReport] = useState<StoredScreening | null>(navState);
-  const [history, setHistory] = useState<StoredScreening[]>([]);
   const [loading, setLoading] = useState(!navState);
 
   useEffect(() => {
     let active = true;
     apiFetch<{ screening: StoredScreening | null }>('/api/mother/screening/latest')
       .then((d) => {
-        if (!active) return;
-        if (d.screening) setReport(d.screening);
+        if (active && d.screening) setReport(d.screening);
       })
       .catch(() => {})
       .finally(() => {
         if (active) setLoading(false);
       });
-
-    apiFetch<{ screenings: StoredScreening[] }>('/api/mother/screenings')
-      .then((d) => {
-        if (active && Array.isArray(d.screenings)) setHistory(d.screenings);
-      })
-      .catch(() => {});
-
     return () => {
       active = false;
     };
@@ -849,7 +1082,7 @@ export const ScreeningReportPage: React.FC = () => {
     return (
       <MobileShell showBack onBack={() => navigate('/mother/home')} title="Matri-Jotno" maxWidth="medium">
         <div className="px-5 py-16 text-center text-sm font-semibold text-[#5E2B97]">
-          {t(lang, 'Loading your screening report...', 'আপনার স্ক্রিনিং প্রতিবেদন লোড হচ্ছে...')}
+          {t(lang, 'Loading your screening summary...', 'আপনার স্ক্রিনিং প্রতিবেদন লোড হচ্ছে...')}
         </div>
       </MobileShell>
     );
@@ -861,13 +1094,13 @@ export const ScreeningReportPage: React.FC = () => {
         <div className="px-5 py-14 text-center space-y-4">
           <ClipboardList className="w-12 h-12 mx-auto text-[#784BA8]" />
           <h1 className="font-sans text-xl font-bold text-[#240E47]">
-            {t(lang, 'No screening completed yet', 'এখনো কোনো স্ক্রিনিং সম্পন্ন হয়নি')}
+            {t(lang, 'No completed screening yet', 'এখনো কোনো স্ক্রিনিং সম্পন্ন হয়নি')}
           </h1>
           <p className="text-xs text-gray-600 max-w-sm mx-auto">
             {t(
               lang,
-              'Take the confidential PHQ-9 & Maternal Mental Health Screening whenever you feel ready.',
-              'যখনই প্রস্তুত মনে করবেন, গোপনীয় PHQ-9 এবং মাতৃ মানসিক স্বাস্থ্য যাচাইকরণটি নিতে পারবেন।'
+              'Your screening is available whenever you feel ready.',
+              'যখনই আপনি প্রস্তুত মনে করবেন, স্ক্রিনিংটি নিতে পারবেন।'
             )}
           </p>
           <button
@@ -875,7 +1108,7 @@ export const ScreeningReportPage: React.FC = () => {
             onClick={() => navigate('/mother/screening/intro')}
             className="mj-btn-primary px-6 py-3 rounded-2xl text-sm font-bold inline-flex items-center gap-2"
           >
-            {t(lang, 'Start Screening Quiz', 'স্ক্রিনিং শুরু করুন')}
+            {t(lang, 'Start Screening', 'স্ক্রিনিং শুরু করুন')}
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
@@ -889,58 +1122,50 @@ export const ScreeningReportPage: React.FC = () => {
   const selfHarmFlag = Boolean(report.selfHarmFlag);
   const bipolarFlag = Boolean(report.bipolarFlag);
   const unsafeFlag = Boolean(report.unsafeFlag);
-  const needsUrgentHelp = selfHarmFlag || unsafeFlag || score >= 15;
+  const completedDateStr = report.completedAt
+    ? new Date(report.completedAt).toLocaleDateString(undefined, {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      })
+    : new Date().toLocaleDateString();
   const firstName = (user?.full_name || 'Mama').split(' ')[0];
+  const secData = (report.sections || {}) as ScreeningSectionsData;
+
+  const sectionGroups: Array<{ id: 'C' | 'D' | 'E' | 'F' | 'G'; label: string }> = [
+    { id: 'C', label: t(lang, 'Section C: Previous Mental Health History', 'বিভাগ গ: পূর্ববর্তী মানসিক স্বাস্থ্যের ইতিহাস') },
+    { id: 'D', label: t(lang, 'Section D: Substance-Use History', 'বিভাগ ঘ: পদার্থ ব্যবহারের ইতিহাস') },
+    { id: 'E', label: t(lang, 'Section E: Medication and Medical History', 'বিভাগ ঙ: ওষুধ ও চিকিৎসার ইতিহাস') },
+    { id: 'F', label: t(lang, 'Section F: Environmental and Psychosocial Factors', 'বিভাগ চ: পারিবারিক ও সামাজিক পরিস্থিতি') },
+    { id: 'G', label: t(lang, 'Section G: Additional Postpartum Information', 'বিভাগ ছ: প্রসবোত্তর অতিরিক্ত তথ্য') },
+  ];
 
   return (
     <MobileShell showBack onBack={() => navigate('/mother/home')} title="Matri-Jotno" maxWidth="medium">
-      <div className="px-4 sm:px-6 pt-6 pb-12 flex flex-col items-center text-center space-y-5">
-        <div>
+      <div className="px-4 sm:px-6 pt-6 pb-12 space-y-5">
+        {/* Header */}
+        <div className="text-center space-y-1">
           <p className="text-[11px] font-bold tracking-[0.18em] text-[#784BA8] uppercase">
-            {t(lang, 'END OF QUESTIONNAIRE · PHQ-9 SUMMARY', 'প্রশ্নাবলি সম্পন্ন · PHQ-9 ফলাফল')}
+            {t(lang, 'YOUR SCREENING SUMMARY', 'আপনার স্ক্রিনিং সারসংক্ষেপ')}
           </p>
-          <h1 className="font-sans text-2xl sm:text-3xl font-bold text-[#240E47] mt-1">
-            {t(lang, `Thank you for checking in, ${firstName}`, `চেক-ইন করার জন্য ধন্যবাদ, ${firstName}`)}
+          <h1 className="font-sans text-2xl sm:text-3xl font-bold text-[#240E47]">
+            {t(lang, `Thank you, ${firstName}`, `ধন্যবাদ, ${firstName}`)}
           </h1>
+          <p className="text-xs text-gray-500 inline-flex items-center gap-1.5">
+            <Calendar className="w-3.5 h-3.5 text-[#784BA8]" />
+            {t(lang, 'Completed on', 'সম্পন্ন হওয়ার তারিখ')}: <strong>{completedDateStr}</strong>
+          </p>
         </div>
 
-        {/* PHQ-9 Score & Severity Ring */}
-        <div className="w-40 h-40 rounded-full border-[10px] border-[#6A3AA8] bg-white shadow-mj flex flex-col items-center justify-center p-3">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-[#784BA8]">PHQ-9</span>
-          <span className="font-sans text-3xl font-extrabold text-[#240E47] leading-none mt-1">
-            {score}
-            <span className="text-sm font-semibold text-gray-400"> / 27</span>
-          </span>
-          <span className={`mt-2 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${meta.badgeBg}`}>
-            {meta.label}
-          </span>
-        </div>
-
-        <p className="text-xs sm:text-sm text-gray-600 leading-relaxed max-w-md">{meta.summary}</p>
-
-        {/* Section B Functional Difficulty Pill */}
-        {report.functionalDifficulty && (
-          <div className="mj-card-soft rounded-2xl px-4 py-3 w-full text-left flex items-center justify-between gap-2 text-xs">
-            <span className="font-bold text-[#3E1C71]">
-              {t(lang, 'Section B · Functional Difficulty:', 'বিভাগ খ · দৈনন্দিন অসুবিধা:')}
-            </span>
-            <span className="font-semibold text-[#240E47]">{report.functionalDifficulty}</span>
-          </div>
-        )}
-
-        {/* Urgent Safety / Crisis Escalation Banner */}
-        {needsUrgentHelp && (
-          <div className="w-full p-4 rounded-3xl bg-[#3E1C71] text-white text-left space-y-2 shadow-mj">
+        {/* CRITICAL Q9 SAFETY BANNER FIRST — NEVER dismissed by overall PHQ-9 score */}
+        {selfHarmFlag && (
+          <div className="w-full p-4 sm:p-5 rounded-3xl bg-[#3E1C71] text-white text-left space-y-2.5 shadow-mj border-2 border-amber-300/60">
             <div className="flex items-center gap-2 font-bold text-xs uppercase tracking-wider text-amber-300">
               <AlertTriangle className="w-4 h-4" />
-              {t(lang, 'Immediate Support Pathway', 'তাৎক্ষণিক সহায়তা')}
+              {t(lang, 'Immediate Safety Support · Flagged for Clinical Review', 'তাৎক্ষণিক নিরাপত্তা সহায়তা · ক্লিনিক্যাল পর্যালোচনার জন্য চিহ্নিত')}
             </div>
-            <p className="text-xs text-purple-100 leading-relaxed">
-              {t(
-                lang,
-                'If you have thoughts of harming yourself, feel unsafe, or are experiencing severe changes in your mental state, please seek immediate professional help rather than waiting:',
-                'আপনার যদি নিজের ক্ষতি করার চিন্তা আসে, অনিরাপদ বোধ করেন বা মানসিক অবস্থায় তীব্র পরিবর্তন ঘটে, অনুগ্রহ করে এখনই জরুরি সহায়তা নিন:'
-              )}
+            <p className="text-xs sm:text-sm text-purple-100 leading-relaxed">
+              {t(lang, Q9_SAFETY_MESSAGE_EN, Q9_SAFETY_MESSAGE_BN)}
             </p>
             <div className="flex flex-wrap gap-2 pt-1 text-xs font-semibold">
               <a href="tel:999" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-[#240E47]">
@@ -952,181 +1177,208 @@ export const ScreeningReportPage: React.FC = () => {
               >
                 <PhoneCall className="w-3.5 h-3.5" /> Kaan Pete Roi: 01779-554391
               </a>
-              {unsafeFlag && (
-                <a
-                  href="tel:109"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-purple-500/40 border border-purple-300/40"
-                >
-                  <PhoneCall className="w-3.5 h-3.5" /> 109 National Helpline
-                </a>
-              )}
+              <button
+                type="button"
+                onClick={() => navigate('/mother/support')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-purple-500/40 border border-purple-300/40"
+              >
+                <MessageCircle className="w-3.5 h-3.5" /> {t(lang, 'Consult a Specialist', 'বিশেষজ্ঞের পরামর্শ নিন')}
+              </button>
             </div>
           </div>
         )}
 
-        {/* Q15 Clinical Note (Further mood assessment) */}
+        {/* Q25 Unsafe / Domestic Violence Helpline Banner */}
+        {unsafeFlag && (
+          <div className="w-full p-4 rounded-3xl bg-[#3E1C71] text-white text-left space-y-2 shadow-mj">
+            <div className="flex items-center gap-2 font-bold text-xs uppercase tracking-wider text-amber-300">
+              <ShieldAlert className="w-4 h-4" />
+              {t(lang, 'Confidential Safety & Support Resources', 'গোপনীয় নিরাপত্তা সহায়তা')}
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs font-semibold">
+              <a href="tel:999" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-[#240E47]">
+                <PhoneCall className="w-3.5 h-3.5" /> 999 Emergency
+              </a>
+              <a href="tel:109" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-purple-500/40 border border-purple-300/40">
+                <PhoneCall className="w-3.5 h-3.5" /> 109 Women & Children Helpline
+              </a>
+            </div>
+          </div>
+        )}
+
+        {/* PHQ-9 Score + Severity Card */}
+        <div className="mj-card rounded-3xl p-5 sm:p-6 flex flex-col items-center text-center space-y-3">
+          <div className="w-40 h-40 rounded-full border-[10px] border-[#6A3AA8] bg-white shadow-mj flex flex-col items-center justify-center p-3">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#784BA8]">PHQ-9 Score</span>
+            <span className="font-sans text-3xl font-extrabold text-[#240E47] leading-none mt-1">
+              {score}
+              <span className="text-sm font-semibold text-gray-400"> / 27</span>
+            </span>
+            <span className={`mt-2 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${meta.badgeBg}`}>
+              {meta.label}
+            </span>
+          </div>
+          <p className="text-xs sm:text-sm text-gray-600 max-w-md leading-relaxed">{meta.summary}</p>
+
+          {/* Exact Scoring Table */}
+          <div className="w-full pt-2 space-y-2 text-left">
+            <p className="text-[11px] font-bold text-[#3E1C71]">
+              {t(lang, 'PHQ-9 Symptom Severity Reference (Q1–Q9 Only)', 'PHQ-9 লক্ষণের মাত্রা নির্দেশিকা (শুধুমাত্র Q1–Q9)')}
+            </p>
+            <div className="grid grid-cols-5 gap-1.5 text-center">
+              {PHQ9_BANDS.map((b) => {
+                const active = b.key === severity;
+                return (
+                  <div
+                    key={b.key}
+                    className={`p-2 rounded-xl border text-[10px] ${
+                      active
+                        ? 'bg-[#5E2B97] text-white border-[#5E2B97] font-bold shadow-sm'
+                        : 'bg-purple-50/70 border-purple-100 text-gray-600'
+                    }`}
+                  >
+                    <p className="font-extrabold">{b.range}</p>
+                    <p className="truncate mt-0.5">{lang === 'bn' ? b.labelBn : b.labelEn}</p>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="text-[11px] text-gray-500">
+              {t(
+                lang,
+                'These categories indicate symptom severity, not a confirmed diagnosis.',
+                'এই বিভাগগুলো লক্ষণের মাত্রা নির্দেশ করে, নিশ্চিত রোগ নির্ণয় নয়।'
+              )}
+            </p>
+          </div>
+        </div>
+
+        {/* Section B: Functional Difficulty (Q10) */}
+        <div className="mj-card-soft rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div>
+            <p className="font-bold text-[#3E1C71]">
+              {t(lang, 'Functional Difficulty (Q10)', 'দৈনন্দিন কাজের অসুবিধা (Q10)')}
+            </p>
+            <p className="text-[11px] text-gray-500">
+              {t(lang, 'Not included in the PHQ-9 score.', 'PHQ-9 স্কোরে অন্তর্ভুক্ত নয়।')}
+            </p>
+          </div>
+          <span className="px-3 py-1 rounded-full bg-white border border-purple-200 font-bold text-[#240E47]">
+            {report.functionalDifficulty || secData.q10 || t(lang, 'Not answered', 'উত্তর দেওয়া হয়নি')}
+          </span>
+        </div>
+
+        {/* Q15 Further Professional Assessment Flag (Non-Diagnostic) */}
         {bipolarFlag && (
-          <div className="w-full p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-left flex items-start gap-2.5 text-xs text-amber-900">
+          <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex items-start gap-2.5 text-xs text-amber-900">
             <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
             <p className="leading-relaxed">
               {t(
                 lang,
-                'Because you noted a period of unusually elevated or irritable mood / needing much less sleep (Q15), a qualified healthcare professional should conduct a further assessment when you consult.',
-                'যেহেতু আপনি অস্বাভাবিক উচ্ছ্বসিত/খিটখিটে মেজাজ বা কম ঘুমে বেশি শক্তির অভিজ্ঞতার কথা উল্লেখ করেছেন (Q15), পরামর্শের সময় স্বাস্থ্য বিশেষজ্ঞের আরও বিশদ মূল্যায়ন করা উচিত।'
+                'Flagged for further professional assessment (Q15): Because you answered Yes regarding a period of unusually elevated or irritable mood, increased energy, or needing much less sleep than usual, a qualified healthcare professional should conduct further assessment.',
+                'আরও পেশাদার মূল্যায়নের জন্য চিহ্নিত (Q15): অস্বাভাবিক উচ্ছ্বসিত/খিটখিটে মেজাজ বা কম ঘুমে বেশি শক্তির প্রশ্নে হ্যাঁ উত্তর দেওয়ায় একজন যোগ্য স্বাস্থ্য বিশেষজ্ঞের আরও মূল্যায়ন করা উচিত।'
               )}
             </p>
           </div>
         )}
 
-        {/* PHQ-9 Severity Reference Scale (Matches PDF Page 3) */}
-        <div className="w-full mj-card rounded-3xl p-4 text-left space-y-2.5">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-bold text-[#3E1C71]">
-              {t(lang, 'PHQ-9 Scoring Reference (0–27)', 'PHQ-9 স্কোরিং নির্দেশিকা (০–২৭)')}
-            </p>
-            <span className="text-[10px] text-gray-500">
-              {t(lang, 'Symptom severity, not a diagnosis', 'লক্ষণের মাত্রা, রোগ নির্ণয় নয়')}
-            </span>
-          </div>
-          <div className="grid grid-cols-5 gap-1.5 text-center">
-            {PHQ9_BANDS.map((b) => {
-              const active = b.key === severity;
+        {/* Relevant Responses from Sections C–G */}
+        <div className="mj-card rounded-3xl p-5 space-y-3">
+          <h2 className="font-sans text-sm font-bold text-[#240E47]">
+            {t(lang, 'Summary of Responses (Sections C–G)', 'উত্তরসমূহের সারসংক্ষেপ (বিভাগ গ–ছ)')}
+          </h2>
+          <div className="space-y-3">
+            {sectionGroups.map((grp) => {
+              const qs = ALL_SCREENING_QUESTIONS.filter((q) => q.section === grp.id);
+              const answeredQs = qs.filter((q) => {
+                const s = formatAnswerSummary(q, report.phq9Answers || [], secData);
+                return s !== 'Not answered';
+              });
+              if (answeredQs.length === 0) return null;
               return (
-                <div
-                  key={b.key}
-                  className={`p-2 rounded-xl border text-[10px] transition ${
-                    active
-                      ? 'bg-[#5E2B97] text-white border-[#5E2B97] font-bold shadow-sm'
-                      : 'bg-purple-50/60 border-purple-100 text-gray-600'
-                  }`}
-                >
-                  <p className="font-extrabold">{b.range}</p>
-                  <p className="truncate mt-0.5">{lang === 'bn' ? b.labelBn : b.labelEn}</p>
+                <div key={grp.id} className="p-3.5 rounded-2xl bg-purple-50/60 border border-purple-100 space-y-2">
+                  <p className="text-xs font-bold text-[#3E1C71]">{grp.label}</p>
+                  <div className="space-y-1.5 text-xs">
+                    {answeredQs.map((q) => (
+                      <div key={q.id} className="text-gray-700">
+                        <span className="font-semibold text-[#240E47]">{q.num}:</span>{' '}
+                        <span>{formatAnswerSummary(q, report.phq9Answers || [], secData)}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               );
             })}
           </div>
         </div>
 
-        {/* End of Questionnaire Disclaimer (Matches PDF Page 9) */}
-        <div className="w-full p-4 rounded-2xl bg-purple-100/70 border border-purple-200/70 flex items-start gap-2.5 text-left">
+        {/* MANDATORY VERBATIM DISCLAIMER (Page 13) */}
+        <div className="p-4 rounded-2xl bg-purple-100/80 border border-purple-200 flex items-start gap-2.5 text-left">
           <Info className="w-4 h-4 text-[#5E2B97] shrink-0 mt-0.5" />
-          <p className="text-[11px] text-gray-700 leading-relaxed">
-            {t(
-              lang,
-              'Please remember: This questionnaire does not provide a medical diagnosis. A qualified healthcare professional must interpret the results and determine the appropriate next steps. Your detailed responses stay private unless you authorize a doctor.',
-              'অনুগ্রহ করে মনে রাখবেন: এই প্রশ্নাবলি কোনো চিকিৎসা নির্ণয় প্রদান করে না। একজন যোগ্য স্বাস্থ্য বিশেষজ্ঞ ফলাফল বিশ্লেষণ করে উপযুক্ত পরবর্তী পদক্ষেপ নির্ধারণ করবেন। আপনি অনুমতি না দেওয়া পর্যন্ত আপনার বিস্তারিত উত্তর সম্পূর্ণ গোপন থাকবে।'
-            )}
+          <p className="text-xs text-[#240E47] font-medium leading-relaxed">
+            {t(lang, MANDATORY_DISCLAIMER_EN, MANDATORY_DISCLAIMER_BN)}
           </p>
         </div>
 
-        {/* Recommended Next Steps */}
-        <div className="w-full text-left space-y-2.5">
-          <p className="text-xs font-bold text-[#240E47]">
-            {t(lang, 'Recommended next steps', 'পরবর্তী প্রস্তাবিত পদক্ষেপ')}
-          </p>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <button
-              type="button"
-              onClick={() => navigate('/mother/support')}
-              className="w-full mj-card rounded-2xl p-3.5 flex items-center gap-3 border-2 border-[#784BA8]/50 hover:shadow-mj-lg transition text-left"
-            >
-              <div className="w-10 h-10 rounded-xl bg-purple-100 flex items-center justify-center text-[#5E2B97]">
-                <MessageCircle className="w-5 h-5" />
-              </div>
-              <div className="flex-1">
-                <p className="text-sm font-bold text-[#240E47]">
-                  {t(lang, 'Talk to a Specialist', 'বিশেষজ্ঞের সাথে কথা বলুন')}
-                </p>
-                <p className="text-[11px] text-gray-500">
-                  {t(lang, 'Verified psychiatrists & counselling', 'যাচাইকৃত মনোরোগ বিশেষজ্ঞ ও কাউন্সেলিং')}
-                </p>
-              </div>
-              <ArrowRight className="w-4 h-4 text-[#5E2B97]" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => navigate('/mother/home')}
-              className="w-full mj-card rounded-2xl p-3.5 flex items-center gap-3 hover:shadow-mj-lg transition text-left"
-            >
-              <div className="w-10 h-10 rounded-xl bg-purple-100 flex items-center justify-center text-[#5E2B97]">
-                <Heart className="w-5 h-5" />
-              </div>
-              <div className="flex-1">
-                <p className="text-sm font-bold text-[#240E47]">
-                  {t(lang, 'Mother Dashboard', 'মায়ের ড্যাশবোর্ড')}
-                </p>
-                <p className="text-[11px] text-gray-500">
-                  {t(lang, 'Self-care, videos, AI & daily mood', 'আত্ম-যত্ন, ভিডিও, AI এবং দৈনিক মুড')}
-                </p>
-              </div>
-              <ArrowRight className="w-4 h-4 text-[#5E2B97]" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => navigate('/mother/profile')}
-              className="w-full mj-card rounded-2xl p-3.5 flex items-center gap-3 hover:shadow-mj-lg transition text-left"
-            >
-              <div className="w-10 h-10 rounded-xl bg-purple-100 flex items-center justify-center text-[#5E2B97]">
-                <Users className="w-5 h-5" />
-              </div>
-              <div className="flex-1">
-                <p className="text-sm font-bold text-[#240E47]">
-                  {t(lang, 'Family Support', 'পারিবারিক সহায়তা')}
-                </p>
-                <p className="text-[11px] text-gray-500">
-                  {t(lang, 'Partner linking & privacy controls', 'পার্টনার লিংকিং ও গোপনীয়তা নিয়ন্ত্রণ')}
-                </p>
-              </div>
-              <ArrowRight className="w-4 h-4 text-[#5E2B97]" />
-            </button>
-          </div>
-        </div>
-
-        {/* Past Screenings History */}
-        {history.length > 1 && (
-          <div className="w-full mj-card rounded-3xl p-4 text-left space-y-2.5">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-bold text-[#3E1C71]">
-                {t(lang, 'Your Screening History', 'আপনার পূর্ববর্তী স্ক্রিনিংসমূহ')}
+        {/* Next Steps */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <button
+            type="button"
+            onClick={() => navigate('/mother/support')}
+            className="w-full mj-card rounded-2xl p-3.5 flex items-center gap-3 border-2 border-[#784BA8]/50 hover:shadow-mj-lg transition text-left"
+          >
+            <div className="w-10 h-10 rounded-xl bg-purple-100 flex items-center justify-center text-[#5E2B97]">
+              <MessageCircle className="w-5 h-5" />
+            </div>
+            <div className="flex-1">
+              <p className="text-sm font-bold text-[#240E47]">
+                {t(lang, 'Talk to a Specialist', 'বিশেষজ্ঞের সাথে কথা বলুন')}
               </p>
-              <span className="text-[11px] text-gray-500">{history.length}</span>
+              <p className="text-[11px] text-gray-500">
+                {t(lang, 'Verified psychiatrists & counselling', 'যাচাইকৃত মনোরোগ বিশেষজ্ঞ ও কাউন্সেলিং')}
+              </p>
             </div>
-            <div className="space-y-2">
-              {history.slice(0, 5).map((item) => {
-                const sMeta = getPhq9SeverityMeta(item.severity || computePhq9Severity(item.phq9Score), lang);
-                return (
-                  <div
-                    key={item.id}
-                    className="px-3.5 py-2.5 rounded-2xl bg-purple-50/70 border border-purple-100 flex items-center justify-between gap-2 text-xs"
-                  >
-                    <div className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-[#5E2B97]" />
-                      <span className="font-bold text-[#240E47]">PHQ-9: {item.phq9Score} / 27</span>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${sMeta.badgeBg}`}>
-                        {sMeta.label}
-                      </span>
-                    </div>
-                    <span className="text-[10px] text-gray-500">
-                      {item.completedAt ? new Date(item.completedAt).toLocaleDateString() : ''}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
+            <ArrowRight className="w-4 h-4 text-[#5E2B97]" />
+          </button>
 
-        <button
-          type="button"
-          onClick={() => navigate('/mother/screening/questions')}
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#5E2B97] hover:underline"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          {t(lang, 'Take a new screening check-in', 'নতুন করে স্ক্রিনিং চেক-ইন নিন')}
-        </button>
+          <button
+            type="button"
+            onClick={() => navigate('/mother/home')}
+            className="w-full mj-card rounded-2xl p-3.5 flex items-center gap-3 hover:shadow-mj-lg transition text-left"
+          >
+            <div className="w-10 h-10 rounded-xl bg-purple-100 flex items-center justify-center text-[#5E2B97]">
+              <Heart className="w-5 h-5" />
+            </div>
+            <div className="flex-1">
+              <p className="text-sm font-bold text-[#240E47]">
+                {t(lang, 'Back to Dashboard', 'ড্যাশবোর্ডে ফিরে যান')}
+              </p>
+              <p className="text-[11px] text-gray-500">
+                {t(lang, 'Self-care, videos, AI & daily mood', 'আত্ম-যত্ন, ভিডিও, AI ও মুড')}
+              </p>
+            </div>
+            <ArrowRight className="w-4 h-4 text-[#5E2B97]" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('/mother/profile')}
+            className="w-full mj-card rounded-2xl p-3.5 flex items-center gap-3 hover:shadow-mj-lg transition text-left"
+          >
+            <div className="w-10 h-10 rounded-xl bg-purple-100 flex items-center justify-center text-[#5E2B97]">
+              <Users className="w-5 h-5" />
+            </div>
+            <div className="flex-1">
+              <p className="text-sm font-bold text-[#240E47]">
+                {t(lang, 'Privacy & Consent', 'গোপনীয়তা ও সম্মতি')}
+              </p>
+              <p className="text-[11px] text-gray-500">
+                {t(lang, 'Control doctor & partner permissions', 'ডাক্তার ও পার্টনার অনুমতি নিয়ন্ত্রণ')}
+              </p>
+            </div>
+            <ArrowRight className="w-4 h-4 text-[#5E2B97]" />
+          </button>
+        </div>
       </div>
     </MobileShell>
   );

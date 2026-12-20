@@ -96,6 +96,8 @@ export const App: React.FC = () => (
         <Route path="/register/:role" element={<RegisterPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/legal" element={<LegalAgreementPage />} />
+        <Route path="/privacy-policy" element={<LegalAgreementPage defaultTab="privacy" />} />
+        <Route path="/user-policy" element={<LegalAgreementPage defaultTab="terms" />} />
 
         {/* Mother Mode */}
         <Route path="/mother/screening/intro" element={<RequireRole roles={['mother']}><ScreeningIntroPage /></RequireRole>} />

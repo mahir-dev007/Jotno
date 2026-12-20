@@ -7,9 +7,7 @@ import {
   ClipboardList,
   Gamepad2,
   Heart,
-  RotateCcw,
   Smile,
-  Sparkles,
   Users,
 } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
@@ -17,6 +15,12 @@ import { syncSelfCareToSupabase } from '../../lib/syncStore';
 import { useApp } from '../../context/AppContext';
 import { t } from '../../i18n/translations';
 import { computePhq9Severity, getPhq9SeverityMeta, type Phq9Severity } from '../../data/screeningQuiz';
+import {
+  hasSkippedScreening,
+  readScreeningDraft,
+  type ScreeningDraft,
+  type ScreeningStatus,
+} from './ScreeningPages';
 import { MeditationIllustration, MotherBabyIllustration } from '../../components/Artwork';
 import { MobileShell } from '../../components/MobileShell';
 
@@ -48,6 +52,13 @@ export const MotherHomePage: React.FC = () => {
     category: 'lower' | 'moderate' | 'high';
     completedAt?: string;
   } | null>(null);
+  const [draft, setDraft] = useState<ScreeningDraft | null>(null);
+  const [skipped, setSkipped] = useState(false);
+
+  useEffect(() => {
+    setDraft(readScreeningDraft(user?.id));
+    setSkipped(hasSkippedScreening(user?.id));
+  }, [user?.id]);
 
   useEffect(() => {
     apiFetch<{
@@ -73,6 +84,15 @@ export const MotherHomePage: React.FC = () => {
       })
       .catch(() => {});
   }, []);
+
+  // Determine exact 4-state screening status per Part 8 (Not Started / In Progress / Skipped / Completed)
+  const screeningStatus: ScreeningStatus = draft
+    ? 'in_progress'
+    : latestScreening
+    ? 'completed'
+    : skipped
+    ? 'skipped'
+    : 'not_started';
 
   const logQuickMood = async (moodId: string) => {
     setSelectedMood(moodId);
@@ -165,7 +185,7 @@ export const MotherHomePage: React.FC = () => {
               )}
             </div>
 
-            {/* Maternal Mental Health Screening (PHQ-9 + Sections A-G) Dashboard Card */}
+            {/* Single Maternal Mental Health Screening Dashboard Card (4 states: Not Started / In Progress / Skipped / Completed) */}
             <div className="mj-card rounded-3xl p-4 sm:p-5 border border-[#784BA8]/35 bg-gradient-to-br from-white via-[#FAF5FF] to-[#F3E8FF] space-y-3">
               <div className="flex items-start gap-3.5">
                 <div className="w-12 h-12 rounded-2xl bg-[#EDE2FA] text-[#5E2B97] flex items-center justify-center shrink-0">
@@ -176,7 +196,7 @@ export const MotherHomePage: React.FC = () => {
                     <p className="font-bold text-sm sm:text-base text-[#240E47]">
                       {t(lang, 'Maternal Mental Health Screening', 'মাতৃ মানসিক স্বাস্থ্য যাচাইকরণ')}
                     </p>
-                    {latestScreening ? (
+                    {screeningStatus === 'completed' && latestScreening && (
                       <span
                         className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
                           getPhq9SeverityMeta(
@@ -185,71 +205,101 @@ export const MotherHomePage: React.FC = () => {
                           ).badgeBg
                         }`}
                       >
-                        PHQ-9: {latestScreening.phq9Score}/27 ·{' '}
+                        {t(lang, 'Completed', 'সম্পন্ন')} · PHQ-9: {latestScreening.phq9Score}/27 (
                         {
                           getPhq9SeverityMeta(
                             latestScreening.severity || computePhq9Severity(latestScreening.phq9Score),
                             lang
                           ).label
                         }
+                        )
                       </span>
-                    ) : (
+                    )}
+                    {screeningStatus === 'in_progress' && draft && (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-200">
+                        {t(
+                          lang,
+                          `In Progress · Question ${draft.currentIndex + 1} of 30`,
+                          `চলমান · প্রশ্ন ${draft.currentIndex + 1} / ৩০`
+                        )}
+                      </span>
+                    )}
+                    {screeningStatus === 'skipped' && (
                       <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-[#4A2574] border border-purple-200">
-                        {t(lang, 'PHQ-9 · Take anytime', 'PHQ-9 · যেকোনো সময় নিন')}
+                        {t(lang, 'Skipped', 'স্কিপ করা হয়েছে')}
+                      </span>
+                    )}
+                    {screeningStatus === 'not_started' && (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-[#4A2574] border border-purple-200">
+                        {t(lang, 'Not Started', 'শুরু হয়নি')}
                       </span>
                     )}
                   </div>
+
                   <p className="text-xs text-gray-600 mt-1 leading-relaxed">
-                    {latestScreening
-                      ? t(
-                          lang,
-                          `Last completed ${
-                            latestScreening.completedAt
-                              ? new Date(latestScreening.completedAt).toLocaleDateString()
-                              : 'recently'
-                          }. Confidential PHQ-9 & maternal intake (not a diagnosis).`,
-                          `সর্বশেষ সম্পন্ন: ${
-                            latestScreening.completedAt
-                              ? new Date(latestScreening.completedAt).toLocaleDateString()
-                              : 'সম্প্রতি'
-                          }। গোপনীয় PHQ-9 ও মানসিক স্বাস্থ্য মূল্যায়ন (রোগ নির্ণয় নয়)।`
-                        )
-                      : t(
-                          lang,
-                          'Skipped at launch? Take the confidential PHQ-9 & maternal mental health quiz (Sections A–G) whenever you feel ready.',
-                          'শুরুতে স্কিপ করেছেন? যখনই প্রস্তুত মনে করবেন, গোপনীয় PHQ-9 ও মাতৃ মানসিক স্বাস্থ্য কুইজটি (বিভাগ ক–ছ) এখান থেকে নিতে পারবেন।'
-                        )}
+                    {screeningStatus === 'not_started' &&
+                      t(
+                        lang,
+                        'Take a confidential screening to help us understand your emotional well-being and identify whether additional support may be helpful.',
+                        'আপনার মানসিক সুস্থতা বুঝতে এবং অতিরিক্ত সহায়তা প্রয়োজন কিনা তা জানতে একটি গোপনীয় স্ক্রিনিং নিন।'
+                      )}
+                    {screeningStatus === 'skipped' &&
+                      t(
+                        lang,
+                        'Your screening is available whenever you feel ready.',
+                        'যখনই আপনি প্রস্তুত মনে করবেন, আপনার স্ক্রিনিংটি এখানে প্রস্তুত আছে।'
+                      )}
+                    {screeningStatus === 'in_progress' &&
+                      t(
+                        lang,
+                        'Your saved answers are preserved. Resume from your last saved question whenever you feel ready.',
+                        'আপনার সংরক্ষিত উত্তরগুলো সুরক্ষিত আছে। প্রস্তুত হলে সর্বশেষ সংরক্ষিত প্রশ্ন থেকে আবার শুরু করুন।'
+                      )}
+                    {screeningStatus === 'completed' &&
+                      latestScreening &&
+                      t(
+                        lang,
+                        `Latest screening completed${
+                          latestScreening.completedAt
+                            ? ` on ${new Date(latestScreening.completedAt).toLocaleDateString()}`
+                            : ''
+                        }. You may review your confidential screening report anytime.`,
+                        `সর্বশেষ স্ক্রিনিং সম্পন্ন হয়েছে${
+                          latestScreening.completedAt
+                            ? ` (${new Date(latestScreening.completedAt).toLocaleDateString()})`
+                            : ''
+                        }। যেকোনো সময় আপনার গোপনীয় প্রতিবেদন পর্যালোচনা করতে পারবেন।`
+                      )}
                   </p>
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-2">
-                {latestScreening ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => navigate('/mother/screening/report')}
-                      className="flex-1 min-w-[140px] mj-btn-primary py-2.5 px-4 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5"
-                    >
-                      {t(lang, 'View Report', 'প্রতিবেদন দেখুন')}
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => navigate('/mother/screening/questions')}
-                      className="py-2.5 px-4 rounded-2xl bg-white border border-purple-200 text-xs font-bold text-[#5E2B97] hover:bg-purple-50 flex items-center justify-center gap-1.5 transition"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      {t(lang, 'Retake', 'আবার নিন')}
-                    </button>
-                  </>
+              <div>
+                {screeningStatus === 'completed' ? (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/mother/screening/report')}
+                    className="w-full mj-btn-primary py-2.5 px-4 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5"
+                  >
+                    {t(lang, 'Review Screening Report', 'স্ক্রিনিং প্রতিবেদন দেখুন')}
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                ) : screeningStatus === 'in_progress' ? (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/mother/screening/questions')}
+                    className="w-full mj-btn-primary py-2.5 px-4 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5"
+                  >
+                    {t(lang, 'Resume Screening', 'স্ক্রিনিং পুনরায় শুরু করুন')}
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
                 ) : (
                   <button
                     type="button"
                     onClick={() => navigate('/mother/screening/intro')}
                     className="w-full mj-btn-primary py-2.5 px-4 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5"
                   >
-                    {t(lang, 'Start Screening Quiz (PHQ-9)', 'স্ক্রিনিং কুইজ শুরু করুন (PHQ-9)')}
+                    {t(lang, 'Start Screening', 'স্ক্রিনিং শুরু করুন')}
                     <ChevronRight className="w-4 h-4" />
                   </button>
                 )}
@@ -400,16 +450,6 @@ export const MotherHomePage: React.FC = () => {
                   🛡️ {t(lang, 'Safety Plan', 'নিরাপত্তা পরিকল্পনা')}
                 </button>
               </div>
-              <button
-                type="button"
-                onClick={() => navigate(latestScreening ? '/mother/screening/report' : '/mother/screening/intro')}
-                className="mt-3 text-xs font-semibold text-[#5E2B97] hover:underline flex items-center gap-1"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                {latestScreening
-                  ? t(lang, 'View PHQ-9 screening report', 'PHQ-9 স্ক্রিনিং প্রতিবেদন দেখুন')
-                  : t(lang, 'Take PHQ-9 screening quiz', 'PHQ-9 স্ক্রিনিং কুইজ নিন')}
-              </button>
             </div>
           </div>
         </div>

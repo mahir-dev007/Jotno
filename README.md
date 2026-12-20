@@ -47,7 +47,7 @@ Jotno bridges the gap between unexpressed postpartum struggles and accessible da
 | **PHQ-9 & Maternal Mental Health Screening** | Public-domain **PHQ-9 (Q1–Q9)** depression severity screening + comprehensive **Sections B–G (Q10–Q30)** maternal mental health intake (functional difficulty, history, medications, psychosocial & postpartum context), optional launch skip with a dedicated **Mother Dashboard** screening card, clinician alert flags, and persistent Supabase storage. |
 | **Motherhood Circle & Dad Community** | Role-isolated peer communities with anonymous posting, profile avatars, likes, Enter-to-submit comments, owner delete, and safety reporting. |
 | **Father Mode & Father Academy** | Consent-gated partner mood updates (*support, never surveillance*), Guidelines for Father, **Night-Shift & Protected Rest Planner**, **Supportive Conversation Scripts**, One-Way Kindness Notes, daily checklist, Articles Library, 4-lesson PPD Micro Course + Quiz, and Animation Storyboards. |
-| **Doctor Portal, Admin Desk & In-App Updates** | BMDC credential registration & verification lock, isolated mother-authorized patient folders, printable clinical documents, payment-gated appointment notifications, community safety moderation, CSV audit logs, and **In-App APK Update Checker (`v1.3.0`)**. |
+| **Doctor Portal, Admin Desk & In-App Updates** | BMDC credential registration & verification lock, isolated mother-authorized patient folders, printable clinical documents, payment-gated appointment notifications, community safety moderation, CSV audit logs, and **In-App APK Update Checker (`v1.4.0`)**. |
 
 ---
 
@@ -69,7 +69,7 @@ Jotno bridges the gap between unexpressed postpartum struggles and accessible da
 - **Backend & Serverless API:** Node.js, Express, TypeScript, Vercel Serverless Functions (`api/index.js`)
 - **Database, Auth & Persistent Sync:** **Supabase** (PostgreSQL, Auth, Row Level Security via `supabase/schema.sql`) + `localStorage` offline retry queue for zero-data-loss syncing + SQLite local dev engine
 - **AI Companion:** Multi-provider free AI router (Live **Google Gemini `gemini-3.5-flash-lite`**, Local Ollama `gemma4:12b`, Groq Free Tier, OpenRouter Free, plus safe bilingual fallback)
-- **Hosting & CI/CD:** **Vercel** (Production Web & Serverless API) + GitHub Actions automated Android APK build & GitHub Releases (`v1.3.0`)
+- **Hosting & CI/CD:** **Vercel** (Production Web & Serverless API) + GitHub Actions automated Android APK build & GitHub Releases (`v1.4.0`)
 - **Design System:** Soft pastel lavender Light Mode & Midnight Lavender Dark Mode (`#431A60`, `#7A4C9E`, `#F4EAFF`, `#0E061C`), native Android `StatusBar` sync, Playfair Display & Noto Serif/Sans Bengali typography, custom lotus iconography
 
 ---
@@ -114,14 +114,15 @@ Create a real account directly from the app as a **Mother**, **Father**, or **Do
 
 - [x] **Phase 1:** Problem research, visual design system, interactive Figma prototype (Mother Mode, Father Mode, Self-Care, Screening flow, and Jotno AI Chat), and awareness demonstration video.
 - [x] **Phase 2:** Full-stack responsive Web App (Mobile, Tablet, PC) + Capacitor Android project, live free AI companion, Supabase Auth/PostgreSQL RLS persistent sync, Doctor Portal, Admin Governance Desk, and Vercel production deployment.
-- [x] **Phase 3:** Full **বাংলা & English** bilingual support, Light & Dark Mode, curated PPD Videos tab, Solo Mini-Games & live Husband–Wife Multiplayer, Profile Photo Upload, In-App Android APK Update Checker (`v1.3.0`), Personal Safety Plan, Newborn Care Log, Protected Rest Planner, Supportive Father Scripts, and verified emergency helpline escalation (`999`, Kaan Pete Roi).
+- [x] **Phase 3:** Full **বাংলা & English** bilingual support, Light & Dark Mode, curated PPD Videos tab, Solo Mini-Games & live Husband–Wife Multiplayer, Profile Photo Upload, In-App Android APK Update Checker (`v1.4.0`), Personal Safety Plan, Newborn Care Log, Protected Rest Planner, Supportive Father Scripts, and verified emergency helpline escalation (`999`, Kaan Pete Roi).
 
 ---
 
-## License & User Agreement
+## License, Privacy Policy & User Policy
 
 - **Open-Source License:** Licensed under the **GNU Affero General Public License v3.0 (GNU AGPLv3)**. See [`LICENSE`](./LICENSE).
-- **User Agreement & Strict Privacy Policy:** See [`USER_AGREEMENT.md`](./USER_AGREEMENT.md) (also available in-app at `/legal` and accepted during registration). We never sell, share, advertise with, train AI models on, or use personal information for any other purpose or circumstance.
+- **Privacy Policy (v1.0, 19 Sections):** See [`PRIVACY_POLICY.md`](./PRIVACY_POLICY.md) (in-app at `/privacy-policy` & `/legal?tab=privacy`).
+- **User Policy and Terms of Use (v1.0, 23 Sections):** See [`USER_AGREEMENT.md`](./USER_AGREEMENT.md) (in-app at `/user-policy` & `/legal?tab=terms`, accepted during registration).
 
 ---
 

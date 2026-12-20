@@ -2,32 +2,27 @@ import type { Lang } from '../context/AppContext';
 
 export type Phq9Severity = 'minimal' | 'mild' | 'moderate' | 'moderately_severe' | 'severe';
 
-export interface Phq9Question {
-  id: string;
-  num: string;
-  en: string;
-  bn: string;
-  isSafetyQuestion?: boolean;
-}
-
 export interface ScreeningOption {
   value: string;
+  score?: number;
   en: string;
   bn: string;
   exclusive?: boolean;
 }
 
-export interface QuizQuestion {
-  id: string;
-  num: string;
-  section: 'B' | 'C' | 'D' | 'E' | 'F' | 'G';
-  type: 'single' | 'multi';
+export interface UnifiedScreeningQuestion {
+  index: number; // 0..29 (Question 1..30)
+  id: string; // q1..q30
+  num: string; // Q1..Q30
+  section: 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G';
+  type: 'phq9' | 'single' | 'multi';
   en: string;
   bn: string;
   noteEn?: string;
   noteBn?: string;
   options: ScreeningOption[];
-  /** Optional conditional details triggered when matching option(s) are selected */
+  isSafetyQuestion?: boolean;
+  isFurtherAssessmentQuestion?: boolean;
   conditional?: 'medication_details' | 'medical_specify' | 'additional_notes';
 }
 
@@ -68,6 +63,8 @@ export interface ScreeningSectionsData {
 export const PHQ9_OPTIONS = [
   {
     value: 0,
+    labelEn: 'Not at all (0)',
+    labelBn: 'একেবারেই না (0)',
     en: 'Not at all',
     bn: 'একেবারেই না',
     meaningEn: 'You did not experience this problem.',
@@ -75,6 +72,8 @@ export const PHQ9_OPTIONS = [
   },
   {
     value: 1,
+    labelEn: 'Several days (1)',
+    labelBn: 'কয়েক দিন (1)',
     en: 'Several days',
     bn: 'কয়েক দিন',
     meaningEn: 'You experienced it on a few days.',
@@ -82,6 +81,8 @@ export const PHQ9_OPTIONS = [
   },
   {
     value: 2,
+    labelEn: 'More than half the days (2)',
+    labelBn: 'অর্ধেকের বেশি দিন (2)',
     en: 'More than half the days',
     bn: 'অর্ধেকের বেশি দিন',
     meaningEn: 'You experienced it on more than half of the days.',
@@ -89,6 +90,8 @@ export const PHQ9_OPTIONS = [
   },
   {
     value: 3,
+    labelEn: 'Nearly every day (3)',
+    labelBn: 'প্রায় প্রতিদিন (3)',
     en: 'Nearly every day',
     bn: 'প্রায় প্রতিদিন',
     meaningEn: 'You experienced it almost every day.',
@@ -96,126 +99,179 @@ export const PHQ9_OPTIONS = [
   },
 ];
 
-export const PHQ9_QUESTIONS: Phq9Question[] = [
+const PHQ9_OPTION_ITEMS: ScreeningOption[] = PHQ9_OPTIONS.map((o) => ({
+  value: String(o.value),
+  score: o.value,
+  en: o.labelEn,
+  bn: o.labelBn,
+}));
+
+export const SCREENING_SECTIONS_META: Record<
+  'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G',
   {
+    id: 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G';
+    shortEn: string;
+    shortBn: string;
+    titleEn: string;
+    titleBn: string;
+    instructionsEn?: string;
+    instructionsBn?: string;
+  }
+> = {
+  A: {
+    id: 'A',
+    shortEn: 'Section A: Depression Screening',
+    shortBn: 'বিভাগ ক: বিষণ্ণতা যাচাইকরণ',
+    titleEn: 'SECTION A: DEPRESSION SCREENING (PHQ-9)',
+    titleBn: 'বিভাগ ক: বিষণ্ণতা যাচাইকরণ (PHQ-9)',
+    instructionsEn: 'Instructions: Over the last 2 weeks, how often have you been bothered by any of the following problems?',
+    instructionsBn: 'নির্দেশনা: গত ২ সপ্তাহে নিচের সমস্যাগুলোর যেকোনোটি আপনাকে কত ঘন ঘন কষ্ট দিয়েছে?',
+  },
+  B: {
+    id: 'B',
+    shortEn: 'Section B: Functional Difficulty',
+    shortBn: 'বিভাগ খ: দৈনন্দিন কাজের অসুবিধা',
+    titleEn: 'SECTION B: FUNCTIONAL DIFFICULTY',
+    titleBn: 'বিভাগ খ: দৈনন্দিন কাজের অসুবিধা',
+  },
+  C: {
+    id: 'C',
+    shortEn: 'Section C: Previous Mental Health History',
+    shortBn: 'বিভাগ গ: পূর্ববর্তী মানসিক স্বাস্থ্যের ইতিহাস',
+    titleEn: 'SECTION C: PREVIOUS MENTAL HEALTH HISTORY',
+    titleBn: 'বিভাগ গ: পূর্ববর্তী মানসিক স্বাস্থ্যের ইতিহাস',
+  },
+  D: {
+    id: 'D',
+    shortEn: 'Section D: Substance-Use History',
+    shortBn: 'বিভাগ ঘ: পদার্থ ব্যবহারের ইতিহাস',
+    titleEn: 'SECTION D: SUBSTANCE-USE HISTORY',
+    titleBn: 'বিভাগ ঘ: পদার্থ ব্যবহারের ইতিহাস',
+  },
+  E: {
+    id: 'E',
+    shortEn: 'Section E: Medication and Medical History',
+    shortBn: 'বিভাগ ঙ: ওষুধ ও চিকিৎসার ইতিহাস',
+    titleEn: 'SECTION E: MEDICATION AND MEDICAL HISTORY',
+    titleBn: 'বিভাগ ঙ: ওষুধ ও চিকিৎসার ইতিহাস',
+  },
+  F: {
+    id: 'F',
+    shortEn: 'Section F: Environmental and Psychosocial Factors',
+    shortBn: 'বিভাগ চ: পারিবারিক ও সামাজিক পরিস্থিতি',
+    titleEn: 'SECTION F: ENVIRONMENTAL AND PSYCHOSOCIAL FACTORS',
+    titleBn: 'বিভাগ চ: পারিবারিক ও সামাজিক পরিস্থিতি',
+  },
+  G: {
+    id: 'G',
+    shortEn: 'Section G: Additional Postpartum Information',
+    shortBn: 'বিভাগ ছ: প্রসবোত্তর অতিরিক্ত তথ্য',
+    titleEn: 'SECTION G: ADDITIONAL POSTPARTUM INFORMATION',
+    titleBn: 'বিভাগ ছ: প্রসবোত্তর অতিরিক্ত তথ্য',
+  },
+};
+
+/**
+ * ALL 30 QUESTIONS — VERBATIM WORDING, PUNCTUATION, NUMBERING, AND ANSWER OPTIONS
+ * per MATRI-JOTNO Complete Maternal Mental Health Screening Specification (Sections A–G).
+ */
+export const ALL_SCREENING_QUESTIONS: UnifiedScreeningQuestion[] = [
+  // SECTION A: DEPRESSION SCREENING (PHQ-9) — Q1 to Q9
+  {
+    index: 0,
     id: 'q1',
     num: 'Q1',
+    section: 'A',
+    type: 'phq9',
     en: 'Little interest or pleasure in doing things.',
     bn: 'কাজকর্মে আগ্রহ বা আনন্দ কম অনুভব করা।',
+    options: PHQ9_OPTION_ITEMS,
   },
   {
+    index: 1,
     id: 'q2',
     num: 'Q2',
+    section: 'A',
+    type: 'phq9',
     en: 'Feeling down, depressed, or hopeless.',
     bn: 'মন খারাপ, বিষণ্ণ বা হতাশ বোধ করা।',
+    options: PHQ9_OPTION_ITEMS,
   },
   {
+    index: 2,
     id: 'q3',
     num: 'Q3',
+    section: 'A',
+    type: 'phq9',
     en: 'Trouble falling or staying asleep, or sleeping too much.',
     bn: 'ঘুম আসতে বা ঘুম ধরে রাখতে সমস্যা হওয়া, অথবা অতিরিক্ত ঘুমানো।',
+    options: PHQ9_OPTION_ITEMS,
   },
   {
+    index: 3,
     id: 'q4',
     num: 'Q4',
+    section: 'A',
+    type: 'phq9',
     en: 'Feeling tired or having little energy.',
     bn: 'ক্লান্ত বোধ করা বা শরীরে শক্তি কম থাকা।',
+    options: PHQ9_OPTION_ITEMS,
   },
   {
+    index: 4,
     id: 'q5',
     num: 'Q5',
+    section: 'A',
+    type: 'phq9',
     en: 'Poor appetite or overeating.',
     bn: 'খাবারে অরুচি হওয়া অথবা অতিরিক্ত খাওয়া।',
+    options: PHQ9_OPTION_ITEMS,
   },
   {
+    index: 5,
     id: 'q6',
     num: 'Q6',
+    section: 'A',
+    type: 'phq9',
     en: 'Feeling bad about yourself – or that you are a failure or have let yourself or your family down.',
     bn: 'নিজের প্রতি খারাপ লাগা — অথবা মনে হওয়া যে আপনি ব্যর্থ হয়েছেন বা নিজেকে কিংবা পরিবারকে হতাশ করেছেন।',
+    options: PHQ9_OPTION_ITEMS,
   },
   {
+    index: 6,
     id: 'q7',
     num: 'Q7',
+    section: 'A',
+    type: 'phq9',
     en: 'Trouble concentrating on things, such as reading the newspaper or watching television.',
-    bn: 'কোনো কিছুতে মনোযোগ দিতে সমস্যা হওয়া, যেমন পড়া বা টেলিভিশন দেখা।',
+    bn: 'কোনো কিছুতে মনোযোগ দিতে সমস্যা হওয়া, যেমন সংবাদপত্র পড়া বা টেলিভিশন দেখা।',
+    options: PHQ9_OPTION_ITEMS,
   },
   {
+    index: 7,
     id: 'q8',
     num: 'Q8',
+    section: 'A',
+    type: 'phq9',
     en: 'Moving or speaking so slowly that other people could have noticed? Or the opposite – being so fidgety or restless that you have been moving around a lot more than usual.',
-    bn: 'এত ধীরে কথা বলা বা নড়াচড়া করা যে অন্যরা তা লক্ষ্য করেছে? অথবা এর উল্টো — এতটাই অস্থির লাগা যে স্বাভাবিকের চেয়ে অনেক বেশি ছটফট করেছেন।',
+    bn: 'এত ধীরে কথা বলা বা নড়াচড়া করা যে অন্যরা তা লক্ষ্য করেছে? অথবা এর উল্টো — এতটাই অস্থির বা ছটফটে হওয়া যে স্বাভাবিকের চেয়ে অনেক বেশি নড়াচড়া করেছেন।',
+    options: PHQ9_OPTION_ITEMS,
   },
   {
+    index: 8,
     id: 'q9',
     num: 'Q9',
+    section: 'A',
+    type: 'phq9',
     en: 'Thoughts that you would be better off dead or of hurting yourself in some way.',
     bn: 'এমন চিন্তা আসা যে বেঁচে না থাকলেই ভালো হতো অথবা কোনোভাবে নিজের ক্ষতি করার চিন্তা।',
+    options: PHQ9_OPTION_ITEMS,
     isSafetyQuestion: true,
   },
-];
 
-export const SCREENING_SECTIONS_META = [
+  // SECTION B: FUNCTIONAL DIFFICULTY — Q10
   {
-    id: 'A' as const,
-    titleEn: 'Section A: Depression Screening (PHQ-9)',
-    titleBn: 'বিভাগ ক: বিষণ্ণতা যাচাইকরণ (PHQ-9)',
-    subtitleEn: 'Over the last 2 weeks, how often have you been bothered by any of the following problems?',
-    subtitleBn: 'গত ২ সপ্তাহে নিচের সমস্যাগুলোর যেকোনোটি আপনাকে কত ঘন ঘন কষ্ট দিয়েছে?',
-    range: 'Q1–Q9',
-  },
-  {
-    id: 'B' as const,
-    titleEn: 'Section B: Functional Difficulty',
-    titleBn: 'বিভাগ খ: দৈনন্দিন কাজের অসুবিধা',
-    subtitleEn: 'How much the problems affected your everyday life. (Not included in the PHQ-9 score.)',
-    subtitleBn: 'সমস্যাগুলো আপনার দৈনন্দিন জীবনে কতটা প্রভাব ফেলেছে। (PHQ-9 স্কোরে অন্তর্ভুক্ত নয়।)',
-    range: 'Q10',
-  },
-  {
-    id: 'C' as const,
-    titleEn: 'Section C: Previous Mental Health History',
-    titleBn: 'বিভাগ গ: পূর্ববর্তী মানসিক স্বাস্থ্যের ইতিহাস',
-    subtitleEn: 'Helps healthcare professionals understand your background and care needs.',
-    subtitleBn: 'আপনার পূর্ববর্তী অভিজ্ঞতা ও প্রয়োজন বুঝতে স্বাস্থ্য বিশেষজ্ঞদের সাহায্য করে।',
-    range: 'Q11–Q15',
-  },
-  {
-    id: 'D' as const,
-    titleEn: 'Section D: Substance-Use History',
-    titleBn: 'বিভাগ ঘ: পদার্থ বা ওষুধ ব্যবহারের ইতিহাস',
-    subtitleEn: 'Confidential questions. You may select "Prefer not to answer" where available.',
-    subtitleBn: 'গোপনীয় প্রশ্নাবলি। প্রয়োজনে "উত্তর দিতে ইচ্ছুক নই" বেছে নিতে পারেন।',
-    range: 'Q16–Q20',
-  },
-  {
-    id: 'E' as const,
-    titleEn: 'Section E: Medication and Medical History',
-    titleBn: 'বিভাগ ঙ: ওষুধ ও শারীরিক চিকিৎসার ইতিহাস',
-    subtitleEn: 'Current medications, recent changes, and any medical conditions.',
-    subtitleBn: 'বর্তমান ওষুধ, সাম্প্রতিক পরিবর্তন এবং শারীরিক জটিলতা সম্পর্কিত তথ্য।',
-    range: 'Q21–Q24',
-  },
-  {
-    id: 'F' as const,
-    titleEn: 'Section F: Environmental and Psychosocial Factors',
-    titleBn: 'বিভাগ চ: পারিবারিক ও সামাজিক পরিস্থিতি',
-    subtitleEn: 'Life circumstances and emotional support around you.',
-    subtitleBn: 'আপনার চারপাশের পরিস্থিতি এবং মানসিক ও ব্যবহারিক সহায়তা।',
-    range: 'Q25–Q27',
-  },
-  {
-    id: 'G' as const,
-    titleEn: 'Section G: Additional Postpartum Information',
-    titleBn: 'বিভাগ ছ: প্রসবোত্তর অতিরিক্ত তথ্য',
-    subtitleEn: 'A few final questions about your postpartum timeline and experience.',
-    subtitleBn: 'সন্তান জন্মের পরের সময়কাল ও অভিজ্ঞতা নিয়ে শেষ কয়েকটি প্রশ্ন।',
-    range: 'Q28–Q30',
-  },
-];
-
-export const SECTION_B_TO_G_QUESTIONS: QuizQuestion[] = [
-  // SECTION B
-  {
+    index: 9,
     id: 'q10',
     num: 'Q10',
     section: 'B',
@@ -225,15 +281,16 @@ export const SECTION_B_TO_G_QUESTIONS: QuizQuestion[] = [
     noteEn: 'This question is not included in the PHQ-9 score.',
     noteBn: 'এই প্রশ্নটি PHQ-9 স্কোরে অন্তর্ভুক্ত নয়।',
     options: [
-      { value: 'Not difficult at all', en: 'Not difficult at all — No significant difficulty with daily activities', bn: 'একেবারেই কঠিন নয় — দৈনন্দিন কাজে তেমন কোনো অসুবিধা নেই' },
-      { value: 'Somewhat difficult', en: 'Somewhat difficult — A little difficulty with daily activities', bn: 'কিছুটা কঠিন — দৈনন্দিন কাজে সামান্য অসুবিধা' },
-      { value: 'Very difficult', en: 'Very difficult — Considerable difficulty with daily activities', bn: 'অনেক কঠিন — দৈনন্দিন কাজে উল্লেখযোগ্য অসুবিধা' },
-      { value: 'Extremely difficult', en: 'Extremely difficult — Severe difficulty carrying out daily activities', bn: 'অত্যন্ত কঠিন — দৈনন্দিন কাজ করতে তীব্র অসুবিধা' },
+      { value: 'Not difficult at all', en: 'Not difficult at all', bn: 'একেবারেই কঠিন নয়' },
+      { value: 'Somewhat difficult', en: 'Somewhat difficult', bn: 'কিছুটা কঠিন' },
+      { value: 'Very difficult', en: 'Very difficult', bn: 'অনেক কঠিন' },
+      { value: 'Extremely difficult', en: 'Extremely difficult', bn: 'অত্যন্ত কঠিন' },
     ],
   },
 
-  // SECTION C
+  // SECTION C: PREVIOUS MENTAL HEALTH HISTORY — Q11 to Q15
   {
+    index: 10,
     id: 'q11',
     num: 'Q11',
     section: 'C',
@@ -249,6 +306,7 @@ export const SECTION_B_TO_G_QUESTIONS: QuizQuestion[] = [
     ],
   },
   {
+    index: 11,
     id: 'q12',
     num: 'Q12',
     section: 'C',
@@ -264,6 +322,7 @@ export const SECTION_B_TO_G_QUESTIONS: QuizQuestion[] = [
     ],
   },
   {
+    index: 12,
     id: 'q13',
     num: 'Q13',
     section: 'C',
@@ -273,12 +332,13 @@ export const SECTION_B_TO_G_QUESTIONS: QuizQuestion[] = [
     options: [
       { value: 'Yes.', en: 'Yes.', bn: 'হ্যাঁ।' },
       { value: 'No.', en: 'No.', bn: 'না।' },
-      { value: 'This is my first pregnancy.', en: 'This is my first pregnancy.', bn: 'এটি আমার প্রথম গর্ভাবস্থা/সন্তান।' },
+      { value: 'This is my first pregnancy.', en: 'This is my first pregnancy.', bn: 'এটি আমার প্রথম গর্ভাবস্থা।' },
       { value: 'Not applicable.', en: 'Not applicable.', bn: 'প্রযোজ্য নয়।' },
       { value: 'Not sure.', en: 'Not sure.', bn: 'নিশ্চিত নই।' },
     ],
   },
   {
+    index: 13,
     id: 'q14',
     num: 'Q14',
     section: 'C',
@@ -292,6 +352,7 @@ export const SECTION_B_TO_G_QUESTIONS: QuizQuestion[] = [
     ],
   },
   {
+    index: 14,
     id: 'q15',
     num: 'Q15',
     section: 'C',
@@ -300,6 +361,7 @@ export const SECTION_B_TO_G_QUESTIONS: QuizQuestion[] = [
     bn: 'আপনি কি কখনো এমন সময় পার করেছেন যখন মেজাজ অস্বাভাবিকভাবে উচ্ছ্বসিত বা খিটখিটে ছিল, শক্তি অনেক বেড়ে গিয়েছিল, বা স্বাভাবিকের চেয়ে অনেক কম ঘুমেও চলছিল?',
     noteEn: 'If yes, the healthcare professional should conduct further assessment.',
     noteBn: 'হ্যাঁ হলে, স্বাস্থ্য বিশেষজ্ঞের আরও বিশদ মূল্যায়ন করা উচিত।',
+    isFurtherAssessmentQuestion: true,
     options: [
       { value: 'Yes.', en: 'Yes.', bn: 'হ্যাঁ।' },
       { value: 'No.', en: 'No.', bn: 'না।' },
@@ -308,14 +370,15 @@ export const SECTION_B_TO_G_QUESTIONS: QuizQuestion[] = [
     ],
   },
 
-  // SECTION D
+  // SECTION D: SUBSTANCE-USE HISTORY — Q16 to Q20
   {
+    index: 15,
     id: 'q16',
     num: 'Q16',
     section: 'D',
     type: 'multi',
     en: 'Have you ever used any of the following substances?',
-    bn: 'আপনি কি কখনো নিচের কোনো পদার্থ বা অনিয়ন্ত্রিত ওষুধ ব্যবহার করেছেন?',
+    bn: 'আপনি কি কখনো নিচের কোনো পদার্থ ব্যবহার করেছেন?',
     noteEn: 'Select all that apply.',
     noteBn: 'প্রযোজ্য সবগুলো নির্বাচন করুন।',
     options: [
@@ -331,6 +394,7 @@ export const SECTION_B_TO_G_QUESTIONS: QuizQuestion[] = [
     ],
   },
   {
+    index: 16,
     id: 'q17',
     num: 'Q17',
     section: 'D',
@@ -345,6 +409,7 @@ export const SECTION_B_TO_G_QUESTIONS: QuizQuestion[] = [
     ],
   },
   {
+    index: 17,
     id: 'q18',
     num: 'Q18',
     section: 'D',
@@ -361,6 +426,7 @@ export const SECTION_B_TO_G_QUESTIONS: QuizQuestion[] = [
     ],
   },
   {
+    index: 18,
     id: 'q19',
     num: 'Q19',
     section: 'D',
@@ -375,6 +441,7 @@ export const SECTION_B_TO_G_QUESTIONS: QuizQuestion[] = [
     ],
   },
   {
+    index: 19,
     id: 'q20',
     num: 'Q20',
     section: 'D',
@@ -389,26 +456,28 @@ export const SECTION_B_TO_G_QUESTIONS: QuizQuestion[] = [
     ],
   },
 
-  // SECTION E
+  // SECTION E: MEDICATION AND MEDICAL HISTORY — Q21 to Q24
   {
+    index: 20,
     id: 'q21',
     num: 'Q21',
     section: 'E',
     type: 'multi',
     en: 'Are you currently taking any medication, supplements or herbal products?',
     bn: 'আপনি কি বর্তমানে কোনো ওষুধ, সাপ্লিমেন্ট বা ভেষজ পণ্য গ্রহণ করছেন?',
-    noteEn: 'Select all that apply. If yes, you can provide medication details below.',
-    noteBn: 'প্রযোজ্য সবগুলো নির্বাচন করুন। হ্যাঁ হলে নিচে ওষুধের তথ্য লিখতে পারেন।',
+    noteEn: 'If yes, provide the following information: Medication name, Dosage, Reason for taking it, When you started taking it.',
+    noteBn: 'হ্যাঁ হলে নিচের তথ্যগুলো দিন: ওষুধের নাম, মাত্রা, গ্রহণের কারণ, কবে শুরু করেছেন।',
     conditional: 'medication_details',
     options: [
       { value: 'Yes, prescribed medication.', en: 'Yes, prescribed medication.', bn: 'হ্যাঁ, চিকিৎসকের পরামর্শকৃত ওষুধ।' },
-      { value: 'Yes, non-prescription medication.', en: 'Yes, non-prescription medication.', bn: 'হ্যাঁ, প্রেসক্রিপশন ছাড়া ওষুধ বা সাপ্লিমেন্ট।' },
+      { value: 'Yes, non-prescription medication.', en: 'Yes, non-prescription medication.', bn: 'হ্যাঁ, প্রেসক্রিপশন ছাড়া ওষুধ।' },
       { value: 'Yes, herbal or traditional medication.', en: 'Yes, herbal or traditional medication.', bn: 'হ্যাঁ, ভেষজ বা ঐতিহ্যবাহী ওষুধ।' },
       { value: 'No.', en: 'No.', bn: 'না।', exclusive: true },
       { value: 'Not sure.', en: 'Not sure.', bn: 'নিশ্চিত নই।', exclusive: true },
     ],
   },
   {
+    index: 21,
     id: 'q22',
     num: 'Q22',
     section: 'E',
@@ -424,6 +493,7 @@ export const SECTION_B_TO_G_QUESTIONS: QuizQuestion[] = [
     ],
   },
   {
+    index: 22,
     id: 'q23',
     num: 'Q23',
     section: 'E',
@@ -437,6 +507,7 @@ export const SECTION_B_TO_G_QUESTIONS: QuizQuestion[] = [
     ],
   },
   {
+    index: 23,
     id: 'q24',
     num: 'Q24',
     section: 'E',
@@ -451,14 +522,15 @@ export const SECTION_B_TO_G_QUESTIONS: QuizQuestion[] = [
     ],
   },
 
-  // SECTION F
+  // SECTION F: ENVIRONMENTAL AND PSYCHOSOCIAL FACTORS — Q25 to Q27
   {
+    index: 24,
     id: 'q25',
     num: 'Q25',
     section: 'F',
     type: 'multi',
     en: 'Have you experienced any of the following circumstances that may be affecting your emotional well-being?',
-    bn: 'নিচের কোন পরিস্থিতিগুলো আপনার মানসিক সুস্থতায় প্রভাব ফেলছে বলে মনে করেন?',
+    bn: 'নিচের কোন পরিস্থিতিগুলো আপনার মানসিক সুস্থতায় প্রভাব ফেলছে?',
     noteEn: 'Select all that apply.',
     noteBn: 'প্রযোজ্য সবগুলো নির্বাচন করুন।',
     options: [
@@ -482,6 +554,7 @@ export const SECTION_B_TO_G_QUESTIONS: QuizQuestion[] = [
     ],
   },
   {
+    index: 25,
     id: 'q26',
     num: 'Q26',
     section: 'F',
@@ -497,12 +570,15 @@ export const SECTION_B_TO_G_QUESTIONS: QuizQuestion[] = [
     ],
   },
   {
+    index: 26,
     id: 'q27',
     num: 'Q27',
     section: 'F',
     type: 'single',
     en: 'Would you like to share anything else about your current circumstances or emotional challenges?',
     bn: 'আপনার বর্তমান পরিস্থিতি বা মানসিক চ্যালেঞ্জ সম্পর্কে আর কিছু কি শেয়ার করতে চান?',
+    noteEn: 'If yes, an optional text field will appear.',
+    noteBn: 'হ্যাঁ হলে, একটি ঐচ্ছিক লেখার ঘর আসবে।',
     conditional: 'additional_notes',
     options: [
       { value: 'Yes.', en: 'Yes.', bn: 'হ্যাঁ।' },
@@ -510,8 +586,9 @@ export const SECTION_B_TO_G_QUESTIONS: QuizQuestion[] = [
     ],
   },
 
-  // SECTION G
+  // SECTION G: ADDITIONAL POSTPARTUM INFORMATION — Q28 to Q30
   {
+    index: 27,
     id: 'q28',
     num: 'Q28',
     section: 'G',
@@ -529,6 +606,7 @@ export const SECTION_B_TO_G_QUESTIONS: QuizQuestion[] = [
     ],
   },
   {
+    index: 28,
     id: 'q29',
     num: 'Q29',
     section: 'G',
@@ -543,6 +621,7 @@ export const SECTION_B_TO_G_QUESTIONS: QuizQuestion[] = [
     ],
   },
   {
+    index: 29,
     id: 'q30',
     num: 'Q30',
     section: 'G',
@@ -556,6 +635,8 @@ export const SECTION_B_TO_G_QUESTIONS: QuizQuestion[] = [
     ],
   },
 ];
+
+export const PHQ9_QUESTIONS = ALL_SCREENING_QUESTIONS.slice(0, 9);
 
 export function computePhq9Severity(score: number): Phq9Severity {
   if (score >= 20) return 'severe';
@@ -573,9 +654,9 @@ export function getPhq9SeverityMeta(severity: Phq9Severity, lang: Lang) {
       labelBn: 'ন্যূনতম (Minimal)',
       badgeBg: 'bg-emerald-100 text-emerald-800 border-emerald-200',
       summaryEn:
-        'Your PHQ-9 responses currently reflect minimal symptom severity. Keep nurturing your rest, hydration, and daily check-ins—and remember you can retake this check-in anytime your feelings shift.',
+        'Your PHQ-9 responses currently reflect minimal symptom severity. Keep nurturing your well-being and reach out anytime you feel your needs change.',
       summaryBn:
-        'আপনার PHQ-9 উত্তরগুলো বর্তমানে ন্যূনতম লক্ষণের ইঙ্গিত দিচ্ছে। আপনার বিশ্রাম, পানি ও দৈনিক যত্ন বজায় রাখুন—যেকোনো সময় আবার চেক-ইন করতে পারবেন।',
+        'আপনার PHQ-9 উত্তরগুলো বর্তমানে ন্যূনতম লক্ষণের ইঙ্গিত দিচ্ছে। নিজের যত্ন বজায় রাখুন এবং প্রয়োজনে যেকোনো সময় সহায়তা নিন।',
     },
     mild: {
       range: '5–9',
@@ -583,9 +664,9 @@ export function getPhq9SeverityMeta(severity: Phq9Severity, lang: Lang) {
       labelBn: 'মৃদু (Mild)',
       badgeBg: 'bg-sky-100 text-sky-800 border-sky-200',
       summaryEn:
-        'Your PHQ-9 responses reflect mild symptom severity. Gentle self-care, sharing tasks with family, and checking in with a supportive counsellor or clinician can help you feel steadier.',
+        'Your PHQ-9 responses reflect mild symptom severity. Gentle self-care, supportive family conversations, or checking in with a healthcare professional may be helpful.',
       summaryBn:
-        'আপনার PHQ-9 উত্তরগুলো মৃদু লক্ষণের ইঙ্গিত দিচ্ছে। নিয়মিত আত্ম-যত্ন, পরিবারের সাথে কাজ ভাগ করে নেওয়া এবং কাউন্সেলরের সাথে কথা বলা আপনাকে স্বস্তি দিতে পারে।',
+        'আপনার PHQ-9 উত্তরগুলো মৃদু লক্ষণের ইঙ্গিত দিচ্ছে। নিয়মিত আত্ম-যত্ন, পরিবারের সাথে কথা বলা বা স্বাস্থ্য বিশেষজ্ঞের পরামর্শ সহায়ক হতে পারে।',
     },
     moderate: {
       range: '10–14',
@@ -593,9 +674,9 @@ export function getPhq9SeverityMeta(severity: Phq9Severity, lang: Lang) {
       labelBn: 'মাঝারি (Moderate)',
       badgeBg: 'bg-amber-100 text-amber-800 border-amber-200',
       summaryEn:
-        'You have been carrying a meaningful emotional load. Speaking with a qualified healthcare professional or counsellor is warmly recommended to explore supportive next steps.',
+        'Your PHQ-9 responses reflect moderate symptom severity. Speaking with a qualified healthcare professional is warmly recommended to discuss appropriate support.',
       summaryBn:
-        'আপনি বেশ কিছুটা মানসিক চাপ বহন করছেন। সহায়ক পরবর্তী পদক্ষেপের জন্য একজন যোগ্য স্বাস্থ্য বিশেষজ্ঞ বা কাউন্সেলরের সাথে কথা বলার পরামর্শ দেওয়া হচ্ছে।',
+        'আপনার PHQ-9 উত্তরগুলো মাঝারি লক্ষণের ইঙ্গিত দিচ্ছে। উপযুক্ত সহায়তার জন্য একজন যোগ্য স্বাস্থ্য বিশেষজ্ঞের সাথে কথা বলার পরামর্শ দেওয়া হচ্ছে।',
     },
     moderately_severe: {
       range: '15–19',
@@ -603,9 +684,9 @@ export function getPhq9SeverityMeta(severity: Phq9Severity, lang: Lang) {
       labelBn: 'মাঝারি-তীব্র (Moderately severe)',
       badgeBg: 'bg-orange-100 text-orange-800 border-orange-200',
       summaryEn:
-        'You do not have to carry this weight alone—what you are going through matters deeply and is treatable. Please consider connecting with a qualified mental health professional soon.',
+        'Your PHQ-9 responses reflect moderately severe symptom severity. You do not have to face this alone—please consider consulting a qualified healthcare professional soon.',
       summaryBn:
-        'এই ভার আপনাকে একা বহন করতে হবে না—আপনার কষ্ট অত্যন্ত গুরুত্বপূর্ণ এবং চিকিৎসার মাধ্যমে নিরাময়যোগ্য। অনুগ্রহ করে দ্রুত একজন মানসিক স্বাস্থ্য বিশেষজ্ঞের সাথে যোগাযোগ করুন।',
+        'আপনার PHQ-9 উত্তরগুলো মাঝারি-তীব্র লক্ষণের ইঙ্গিত দিচ্ছে। আপনি একা নন—অনুগ্রহ করে দ্রুত একজন যোগ্য স্বাস্থ্য বিশেষজ্ঞের সাথে পরামর্শ করুন।',
     },
     severe: {
       range: '20–27',
@@ -613,9 +694,9 @@ export function getPhq9SeverityMeta(severity: Phq9Severity, lang: Lang) {
       labelBn: 'তীব্র (Severe)',
       badgeBg: 'bg-rose-100 text-rose-800 border-rose-200',
       summaryEn:
-        'Your responses suggest significant distress right now, and you deserve compassionate professional care without delay. Please reach out to a qualified clinician, trusted loved one, or helpline today.',
+        'Your PHQ-9 responses reflect severe symptom severity. Please reach out to a qualified healthcare professional, trusted loved one, or immediate support helpline right away.',
       summaryBn:
-        'আপনার উত্তরগুলো তীব্র মানসিক কষ্টের ইঙ্গিত দিচ্ছে, এবং এই মুহূর্তে আপনার পেশাদার সহায়তা পাওয়া জরুরি। অনুগ্রহ করে আজই একজন চিকিৎসক, বিশ্বস্ত মানুষ বা হেল্পলাইনের সাথে যোগাযোগ করুন।',
+        'আপনার PHQ-9 উত্তরগুলো তীব্র লক্ষণের ইঙ্গিত দিচ্ছে। অনুগ্রহ করে দ্রুত একজন স্বাস্থ্য বিশেষজ্ঞ, বিশ্বস্ত মানুষ বা জরুরি সহায়তা হেল্পলাইনের সাথে যোগাযোগ করুন।',
     },
   }[severity];
 

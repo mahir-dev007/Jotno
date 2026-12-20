@@ -40,16 +40,16 @@ app.get('/api/health', async (_req, res) => {
 
 app.get('/api/app/version', (_req, res) => {
   res.json({
-    latestVersion: process.env.APP_LATEST_VERSION || '1.3.0',
-    versionCode: Number(process.env.APP_VERSION_CODE || 4),
+    latestVersion: process.env.APP_LATEST_VERSION || '1.4.0',
+    versionCode: Number(process.env.APP_VERSION_CODE || 5),
     apkUrl:
       process.env.APP_APK_URL ||
       'https://github.com/mahir-dev007/Jotno/releases/latest/download/Jotno-Android.apk',
     releasePageUrl: 'https://github.com/mahir-dev007/Jotno/releases/latest',
     releaseNotesEn:
-      'v1.3.0: Replaces EPDS with public-domain PHQ-9 + Maternal Mental Health Screening (Sections A-G), optional skip on launch with Mother Dashboard screening card, Doctor Portal PHQ-9 intake summary, and strict User Agreement & Privacy Commitment.',
+      'v1.4.0: Complete one-question-at-a-time PHQ-9 + Sections A-G (Q1-Q30) screening with auto-save/resume, 4-state dashboard card, Review & Edit screen, immediate Q9 safety alert, full Doctor Portal Q1-Q30 view, and official 19-section Privacy Policy & 23-section User Policy.',
     releaseNotesBn:
-      'v1.3.0: সর্বজনীন PHQ-9 ও মাতৃ মানসিক স্বাস্থ্য স্ক্রিনিং (বিভাগ ক-ছ), শুরুতে স্কিপ সুবিধা ও মায়ের ড্যাশবোর্ডে স্ক্রিনিং কার্ড, ডক্টর পোর্টালে বিস্তারিত ফলাফল এবং কঠোর ব্যবহারকারী চুক্তি ও গোপনীয়তা নীতিমালা যুক্ত হয়েছে।',
+      'v1.4.0: এক প্রশ্ন করে ৩০টি প্রশ্নের সম্পূর্ণ PHQ-9 ও বিভাগ ক-ছ স্ক্রিনিং, স্বয়ংক্রিয় সংরক্ষণ ও রিজিউম, ৪-অবস্থার ড্যাশবোর্ড কার্ড, পর্যালোচনা ও সম্পাদনা স্ক্রিন, তাৎক্ষণিক Q9 নিরাপত্তা সতর্কতা, ডক্টর পোর্টালে পূর্ণ Q1-Q30 প্রতিবেদন এবং সম্পূর্ণ গোপনীয়তা ও ব্যবহারকারী নীতিমালা।',
     updatedAt: '2026-12-20',
   });
 });

@@ -24,7 +24,6 @@ import {
   MotherBabyIllustration,
 } from '../components/Artwork';
 import { LanguageToggle, MobileShell, ThemeToggle } from '../components/MobileShell';
-import { hasSkippedScreening } from './mother/ScreeningPages';
 import { USER_AGREEMENT_VERSION } from './LegalAgreementPage';
 
 export const SplashPage: React.FC = () => {
@@ -412,7 +411,9 @@ export const RegisterPage: React.FC = () => {
         dob: form.dob,
       }).catch(() => {});
       if (accountRole === 'mother') {
-        navigate('/mother/screening/intro');
+        // Part 1: Do not force the mother to complete the questionnaire during registration;
+        // let her access her dashboard directly and start screening whenever she feels ready.
+        navigate('/mother/home');
       } else {
         navigate('/father/dashboard');
       }
@@ -742,8 +743,7 @@ export const LoginPage: React.FC = () => {
         syncSupabaseSignIn(res.user.email, password).catch(() => {});
       }
       if (res.user.role === 'mother') {
-        const goHome = Boolean(res.hasCompletedScreening) || hasSkippedScreening(res.user.id);
-        navigate(goHome ? '/mother/home' : '/mother/screening/intro');
+        navigate('/mother/home');
       } else if (res.user.role === 'father') {
         navigate('/father/dashboard');
       } else if (res.user.role === 'doctor') {
