@@ -12,6 +12,7 @@ import adminRoutes from './routes/admin.js';
 import communityRoutes from './routes/community.js';
 import chatRoutes from './routes/chat.js';
 import gamesRoutes from './routes/games.js';
+import { openApiSpec, renderSwaggerHtml } from './swagger.js';
 import { getAIStatus } from './services/ai.js';
 
 initDatabase();
@@ -52,6 +53,22 @@ app.get('/api/app/version', (_req, res) => {
       'v1.5.0: অ্যাকাউন্ট তৈরির পর চিকিৎসক-প্রস্তাবিত ৪টি প্রয়োজনীয় সম্মতি স্ক্রিন যুক্ত হয়েছে, সব ডামি/স্যাম্পল বাটন ও টেস্ট ডেটা সরানো হয়েছে এবং সম্পূর্ণ PHQ-9 + Q1-Q30 স্ক্রিনিং ও গোপনীয়তা/ব্যবহারকারী নীতিমালা রয়েছে।',
     updatedAt: '2026-12-21',
   });
+});
+
+app.get('/api/openapi.json', (req, res) => {
+  const host = req.get('host');
+  const proto = req.get('x-forwarded-proto') || req.protocol || 'https';
+  const currentServer = host ? `${proto}://${host}` : 'https://jotno-sigma.vercel.app';
+  const servers = [
+    { url: currentServer, description: 'Current Server' },
+    ...openApiSpec.servers.filter((s) => s.url !== currentServer),
+  ];
+  res.json({ ...openApiSpec, servers });
+});
+
+app.get(['/api-docs', '/api-docs/', '/api/docs', '/api/docs/', '/swagger', '/swagger/'], (_req, res) => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.send(renderSwaggerHtml('/api/openapi.json'));
 });
 
 app.use('/api/auth', authRoutes);

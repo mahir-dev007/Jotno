@@ -6,6 +6,7 @@
 > **“- যত্ন, মায়ের জন্যও। -”**
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-Open_on_Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://jotno-sigma.vercel.app)
+[![Swagger API Docs](https://img.shields.io/badge/Swagger_API-Interactive_Docs-85EA2D?style=for-the-badge&logo=swagger&logoColor=black)](https://jotno-sigma.vercel.app/api-docs)
 [![Android APK](https://img.shields.io/badge/Android_App-Download_APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/mahir-dev007/Jotno/releases/latest/download/Jotno-Android.apk)
 [![YouTube Demo](https://img.shields.io/badge/Video_Demo-Watch_on_YouTube-FF0000?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/ra81M2WrJeg)
 [![Figma Prototype](https://img.shields.io/badge/Interactive_Prototype-View_in_Figma-7A4C9E?style=for-the-badge&logo=figma&logoColor=white)](https://www.figma.com/make/L461dKvqqoskSLaUrB7cOo/Jotno-Prototype)
@@ -20,6 +21,7 @@
 **Jotno** (**Matri-Jotno · মাতৃ যত্ন**) is an open-source maternal mental health and postpartum depression (PPD) support companion built for the **Aethermind Hackathon**. It provides new mothers with a safe, low-friction, judgment-free space to navigate everyday emotional overwhelm—while equipping partners with consent-respecting awareness tools and connecting families with verified mental-health professionals.
 
 - **Live Web App (Vercel):** [Open Jotno Live Demo](https://jotno-sigma.vercel.app)
+- **Interactive Swagger API Docs (OpenAPI 3.0):** [Explore API in Swagger UI](https://jotno-sigma.vercel.app/api-docs) · [Raw OpenAPI JSON](https://jotno-sigma.vercel.app/api/openapi.json)
 - **Android App (APK):** [Download Latest `Jotno-Android.apk`](https://github.com/mahir-dev007/Jotno/releases/latest/download/Jotno-Android.apk)
 - **Video Demonstration:** [Watch the Jotno Story & Prototype Walkthrough](https://youtu.be/ra81M2WrJeg)
 - **Interactive Prototype:** [Explore Jotno on Figma](https://www.figma.com/make/L461dKvqqoskSLaUrB7cOo/Jotno-Prototype)
